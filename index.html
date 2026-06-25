@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>高配当・インフレ・取り崩し総合シミュレーター</title>
+    <title>資産運用統合シミュレーター</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -18,9 +18,32 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen py-8 px-4 sm:px-6 lg:px-8">
 
+    <!-- 🔔 カスタムトースト通知 (画面右下に浮かび上がるモダンな通知) -->
+    <div id="customToast" class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-800">
+        <span id="toastIcon" class="text-base">💡</span>
+        <span id="toastMessage" class="text-xs font-bold text-slate-100">メッセージ</span>
+    </div>
+
+    <!-- 🔔 カスタム確認ダイアログモーダル -->
+    <div id="customConfirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full border border-slate-100 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <span class="text-2xl">🔄</span>
+                <div>
+                    <h3 class="font-bold text-slate-900">シミュレーターのリセット</h3>
+                    <p class="text-xs text-slate-500 mt-1">保存されたカスタム設定もすべてクリアされ、全項目が初期値(0)に戻ります。よろしいですか？</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="btnConfirmCancel" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2 px-4 rounded-lg transition">キャンセル</button>
+                <button id="btnConfirmOk" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg transition shadow-md">リセットする</button>
+            </div>
+        </div>
+    </div>
+
     <div class="max-w-7xl mx-auto space-y-6">
         
-        <!-- 🚨 エラーログ出力コンテナ (万が一のエラー時に自動的に表示されます) -->
+        <!-- 🚨 エラーログ出力コンテナ (万が一のエラー発生時に自動的に表示されます) -->
         <div id="errorConsole" class="hidden bg-rose-50 border-2 border-rose-500 text-rose-900 p-4 rounded-xl shadow-md">
             <div class="flex items-start gap-3">
                 <span class="text-xl">⚠️</span>
@@ -39,8 +62,7 @@
             
             <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 flex flex-wrap justify-between items-center gap-4">
                 <div>
-                    <span class="bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">完全独立描画・新NISA精密版・通常投資枠増設版</span>
-                    <h1 class="text-2xl sm:text-3xl font-bold mt-2">📊 ポートフォリオ＆新NISA・通常口座統合シミュレーター</h1>
+                    <h1 class="text-2xl sm:text-3xl font-bold mt-2">📊 資産運用統合シミュレーター</h1>
                 </div>
                 <!-- パラメータ保存・リセットボタン -->
                 <div class="flex gap-2">
@@ -55,7 +77,7 @@
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 sm:p-8">
                 
-                <!-- 左カラム: 各種詳細設定パネル (初期値はすべて0) -->
+                <!-- 左カラム: 各種詳細設定パネル (初期値はすべて0。ボタンクリック・スライダーで自在に動かせます) -->
                 <div class="lg:col-span-5 space-y-6">
                     
                     <!-- エリア1: 現在の保有資産（手入力） -->
@@ -71,10 +93,14 @@
                                 <input type="number" id="initJpStock" value="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm font-bold">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-500 mb-1">📈 インデックス (円)</label>
-                                <input type="number" id="initIdxStock" value="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm font-bold">
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">🏢 REIT (円)</label>
+                                <input type="number" id="initRitStock" value="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm font-bold">
                             </div>
                             <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">📈 コア [インデックス等] (円)</label>
+                                <input type="number" id="initIdxStock" value="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm font-bold">
+                            </div>
+                            <div class="col-span-2">
                                 <label class="block text-xs font-semibold text-slate-500 mb-1">🚀 サテライト (円)</label>
                                 <input type="number" id="initSatStock" value="0" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm font-bold">
                             </div>
@@ -161,7 +187,8 @@
                                     <select id="planGrowthTarget" class="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-bold text-slate-800">
                                         <option value="us" selected>米国高配当</option>
                                         <option value="jp">日本高配当</option>
-                                        <option value="index">インデックス</option>
+                                        <option value="reit">REIT</option>
+                                        <option value="core">コア [インデックス等]</option>
                                     </select>
                                 </div>
                             </div>
@@ -189,7 +216,7 @@
                                 <div>
                                     <label class="block text-[10px] font-semibold text-slate-500 mb-1">投資先対象</label>
                                     <select id="planTsumitateTarget" class="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-bold text-slate-800">
-                                        <option value="index" selected>インデックス</option>
+                                        <option value="core" selected>コア [インデックス等]</option>
                                         <option value="us">米国高配当</option>
                                         <option value="jp">日本高配当</option>
                                     </select>
@@ -198,16 +225,16 @@
                         </div>
                     </div>
 
-                    <!-- エリア5: 通常投資プラン設定（新NISA外、特定口座等） -->
+                    <!-- エリア5: 特定口座投資プラン設定 -->
                     <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
                         <h3 class="text-sm font-bold text-slate-700 border-b pb-2 flex justify-between">
-                            <span>💰 通常投資プラン設定（新NISA外）</span>
-                            <span class="text-xs bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-bold">課税・通常口座での購入</span>
+                            <span>💰 特定口座投資プラン設定</span>
+                            <span class="text-xs bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-bold">特定口座での購入</span>
                         </h3>
 
-                        <!-- 毎月積立プラン -->
+                        <!-- 毎月通常積立 -->
                         <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200/60 space-y-3">
-                            <span class="text-xs font-bold text-slate-700 block">【毎月通常積立額】（新NISA外で毎月買付）</span>
+                            <span class="text-xs font-bold text-slate-700 block">【毎月特定口座積立額】（特定口座で毎月買付）</span>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-[10px] font-semibold text-slate-500 mb-1">🇺🇸 米国高配当 (万/月)</label>
@@ -226,14 +253,22 @@
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">📈 インデックス (万/月)</label>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">🏢 REIT (万/月)</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="adjustVal('taxRitMonthly', -1)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">-</button>
+                                        <input type="number" id="taxRitMonthly" value="0" min="0" class="w-full text-center bg-white border border-slate-300 rounded py-0.5 text-xs font-bold text-slate-800">
+                                        <button type="button" onclick="adjustVal('taxRitMonthly', 1)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">+</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">📈 コア [インデックス等] (万/月)</label>
                                     <div class="flex items-center gap-1">
                                         <button type="button" onclick="adjustVal('taxIdxMonthly', -1)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">-</button>
                                         <input type="number" id="taxIdxMonthly" value="0" min="0" class="w-full text-center bg-white border border-slate-300 rounded py-0.5 text-xs font-bold text-slate-800">
                                         <button type="button" onclick="adjustVal('taxIdxMonthly', 1)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">+</button>
                                     </div>
                                 </div>
-                                <div>
+                                <div class="col-span-2">
                                     <label class="block text-[10px] font-semibold text-slate-500 mb-1">🚀 サテライト (万/月)</label>
                                     <div class="flex items-center gap-1">
                                         <button type="button" onclick="adjustVal('taxSatMonthly', -1)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">-</button>
@@ -244,9 +279,9 @@
                             </div>
                         </div>
 
-                        <!-- 毎年スポット購入プラン -->
+                        <!-- 毎年スポット購入 -->
                         <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200/60 space-y-3">
-                            <span class="text-xs font-bold text-slate-700 block">【毎年スポット購入】（ボーナス時の一括買付など）</span>
+                            <span class="text-xs font-bold text-slate-700 block">【毎年特定口座スポット購入】（ボーナス時の一括買付など）</span>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-[10px] font-semibold text-slate-500 mb-1">🇺🇸 米国高配当 (万/年)</label>
@@ -265,14 +300,22 @@
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">📈 インデックス (万/年)</label>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">🏢 REIT (万/年)</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="adjustVal('taxRitSpot', -10)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">-</button>
+                                        <input type="number" id="taxRitSpot" value="0" min="0" class="w-full text-center bg-white border border-slate-300 rounded py-0.5 text-xs font-bold text-slate-800">
+                                        <button type="button" onclick="adjustVal('taxRitSpot', 10)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">+</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">📈 コア [インデックス等] (万/年)</label>
                                     <div class="flex items-center gap-1">
                                         <button type="button" onclick="adjustVal('taxIdxSpot', -10)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">-</button>
                                         <input type="number" id="taxIdxSpot" value="0" min="0" class="w-full text-center bg-white border border-slate-300 rounded py-0.5 text-xs font-bold text-slate-800">
                                         <button type="button" onclick="adjustVal('taxIdxSpot', 10)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">+</button>
                                     </div>
                                 </div>
-                                <div>
+                                <div class="col-span-2">
                                     <label class="block text-[10px] font-semibold text-slate-500 mb-1">🚀 サテライト (万/年)</label>
                                     <div class="flex items-center gap-1">
                                         <button type="button" onclick="adjustVal('taxSatSpot', -10)" class="bg-slate-200 hover:bg-slate-300 w-5 h-5 flex items-center justify-center rounded text-xs font-bold select-none">-</button>
@@ -283,10 +326,10 @@
                             </div>
                         </div>
 
-                        <!-- 通常投資期間スライダー -->
+                        <!-- 特定口座投資期間スライダー -->
                         <div>
                             <div class="flex justify-between items-center mb-1">
-                                <label class="text-xs font-semibold text-slate-700">通常投資の実行期間 (年)</label>
+                                <label class="text-xs font-semibold text-slate-700">特定口座投資の実行期間 (年)</label>
                                 <span id="taxDurationVal" class="text-xs font-bold text-indigo-700">0 年</span>
                             </div>
                             <input type="range" id="taxDuration" min="0" max="50" step="1" value="0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-indigo-600">
@@ -295,7 +338,7 @@
 
                     <!-- 就労収入＆定率取り崩し個別設定 -->
                     <div class="bg-emerald-50/40 p-5 rounded-xl border border-emerald-100 space-y-4">
-                        <h3 class="text-sm font-bold text-emerald-900 border-b border-emerald-100 pb-2">💼 就労収入＆定率取り崩し設定</h3>
+                        <h3 class="text-sm font-bold text-emerald-900 border-b border-emerald-100 pb-2">💼 就労収入＆定率取り崩し・年金設定</h3>
                         
                         <!-- 働く期間 -->
                         <div>
@@ -313,6 +356,33 @@
                                 <span id="workIncomeVal" class="text-xs font-bold text-emerald-700">0 万円</span>
                             </div>
                             <input type="range" id="workIncome" min="0" max="1500" step="10" value="0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-emerald-600">
+                        </div>
+
+                        <!-- 年金受給開始年目 -->
+                        <div class="border-t border-emerald-100 pt-3">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-semibold text-slate-700">👵 年金受給開始 (年目)</label>
+                                <span id="pensionStartYearVal" class="text-xs font-bold text-emerald-700">20 年目から</span>
+                            </div>
+                            <input type="range" id="pensionStartYear" min="1" max="50" step="1" value="20" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-emerald-600">
+                        </div>
+
+                        <!-- 年金受給額 -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-semibold text-slate-700">👵 年金額 (万/年)</label>
+                                <span id="pensionAmountVal" class="text-xs font-bold text-emerald-700">0 万円</span>
+                            </div>
+                            <input type="range" id="pensionAmount" min="0" max="500" step="5" value="0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-emerald-600">
+                        </div>
+
+                        <!-- 年金増加率 -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-semibold text-slate-700">👵 年金増加率 (%)</label>
+                                <span id="pensionGrowthVal" class="text-xs font-bold text-emerald-700">0.0 %</span>
+                            </div>
+                            <input type="range" id="pensionGrowth" min="-2" max="5" step="0.1" value="0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-emerald-600">
                         </div>
 
                         <!-- 資産取り崩し開始年 -->
@@ -337,7 +407,7 @@
                                 <span id="customWithdrawRateVal" class="text-xs font-bold text-amber-700">0.0 %</span>
                             </div>
                             <input type="range" id="customWithdrawRate" min="0" max="10" step="0.1" value="0.0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-amber-600">
-                            <span class="text-[9px] text-slate-400 block mt-1">※手動設定時：株式ポートフォリオの指定％を売却して現金キャッシュに加算します。</span>
+                            <span class="text-[9px] text-slate-400 block mt-1">※手動設定時：株式・REITコア資産ポートフォリオの指定％を売却して現金キャッシュに加算します。</span>
                         </div>
                     </div>
 
@@ -348,14 +418,14 @@
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <div class="flex justify-between items-center mb-1">
-                                    <label class="text-[11px] font-semibold text-slate-500">🇺🇸米国利回り</label>
+                                    <label class="text-[11px] font-semibold text-slate-500">🇺🇸米国高配当利回り</label>
                                     <span id="usYieldVal" class="text-xs font-bold text-emerald-600">0.0 %</span>
                                 </div>
-                                <input type="range" id="usYield" min="0" max="5" step="0.1" value="0" class="w-full accent-emerald-600">
+                                <input type="range" id="usYield" min="0" max="20" step="0.1" value="0" class="w-full accent-emerald-600">
                             </div>
                             <div>
                                 <div class="flex justify-between items-center mb-1">
-                                    <label class="text-[11px] font-semibold text-slate-500">🇺🇸米国増配率</label>
+                                    <label class="text-[11px] font-semibold text-slate-500">🇺🇸米国高配当増配率</label>
                                     <span id="usGrowthVal" class="text-xs font-bold text-emerald-600">0.0 %</span>
                                 </div>
                                 <input type="range" id="usGrowth" min="0" max="10" step="0.5" value="0" class="w-full accent-emerald-600">
@@ -365,31 +435,58 @@
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <div class="flex justify-between items-center mb-1">
-                                    <label class="text-[11px] font-semibold text-slate-500">🇯🇵日本利回り</label>
+                                    <label class="text-[11px] font-semibold text-slate-500">🇯🇵日本高配当利回り</label>
                                     <span id="jpYieldVal" class="text-xs font-bold text-teal-600">0.0 %</span>
                                 </div>
-                                <input type="range" id="jpYield" min="0" max="5" step="0.1" value="0" class="w-full accent-teal-600">
+                                <input type="range" id="jpYield" min="0" max="20" step="0.1" value="0" class="w-full accent-teal-600">
                             </div>
                             <div>
                                 <div class="flex justify-between items-center mb-1">
-                                    <label class="text-[11px] font-semibold text-slate-500">🇯🇵日本増配率</label>
+                                    <label class="text-[11px] font-semibold text-slate-500">🇯🇵日本高配当増配率</label>
                                     <span id="jpGrowthVal" class="text-xs font-bold text-teal-600">0.0 %</span>
                                 </div>
                                 <input type="range" id="jpGrowth" min="0" max="5" step="0.5" value="0" class="w-full accent-teal-600">
                             </div>
                         </div>
 
+                        <!-- REIT設定 -->
+                        <div class="grid grid-cols-2 gap-4 border-t pt-2">
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="text-[11px] font-semibold text-slate-500">🏢REIT想定利回り</label>
+                                    <span id="ritYieldVal" class="text-xs font-bold text-amber-600">0.0 %</span>
+                                </div>
+                                <input type="range" id="ritYield" min="0" max="20" step="0.1" value="0" class="w-full accent-amber-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="text-[11px] font-semibold text-slate-500">🏢REIT分配金増加率</label>
+                                    <span id="ritGrowthVal" class="text-xs font-bold text-amber-600">0.0 %</span>
+                                </div>
+                                <input type="range" id="ritGrowth" min="0" max="10" step="0.5" value="0" class="w-full accent-amber-600">
+                            </div>
+                        </div>
+
                         <div class="border-t pt-2 space-y-3">
+                            <!-- コアとサテライトで想定利回りを分離 -->
                             <div>
                                 <div class="flex justify-between items-center">
-                                    <label class="text-xs font-semibold text-slate-700">想定運用年利</label>
-                                    <span class="text-xs font-bold text-blue-600" id="annualReturnVal">0.0 %</span>
+                                    <label class="text-xs font-semibold text-slate-700 font-bold text-indigo-700">コア想定年利 [インデックス等]</label>
+                                    <span class="text-xs font-bold text-indigo-600" id="coreReturnVal">0.0 %</span>
                                 </div>
-                                <input type="range" id="annualReturn" min="0" max="10" step="0.1" value="0" class="w-full accent-blue-600">
+                                <input type="range" id="coreReturn" min="0" max="20" step="0.1" value="0" class="w-full accent-indigo-600">
                             </div>
                             <div>
                                 <div class="flex justify-between items-center">
-                                    <label class="text-xs font-semibold text-slate-700">年間希望生活費</label>
+                                    <label class="text-xs font-semibold text-slate-700 font-bold text-pink-700">サテライト想定年利</label>
+                                    <span class="text-xs font-bold text-pink-600" id="satReturnVal">0.0 %</span>
+                                </div>
+                                <input type="range" id="satReturn" min="0" max="20" step="0.1" value="0" class="w-full accent-pink-600">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between items-center">
+                                    <label class="text-xs font-semibold text-slate-700">年間希望生活費 (現在価値ベース)</label>
                                     <span class="text-xs font-bold text-blue-600" id="annualWithdrawalVal">0 万円</span>
                                 </div>
                                 <input type="range" id="annualWithdrawal" min="0" max="15000000" step="100000" value="0" class="w-full accent-blue-600">
@@ -416,39 +513,43 @@
                 <!-- 右カラム: 結果サマリーとSVGグラフ（3段分割） -->
                 <div class="lg:col-span-7 space-y-6">
                     
-                    <!-- 📊 統計表示板 (ご要望に基づき、より重要な6大項目に拡張しモダンカード化) -->
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 bg-slate-900 text-white p-4 rounded-xl shadow-lg border border-slate-800">
-                        <div class="text-center p-2.5 bg-slate-800/40 rounded-lg border border-slate-800/50">
-                            <span class="text-[10px] text-slate-400 block mb-1">💼 現在の総資産合計</span>
-                            <span class="text-sm sm:text-base font-extrabold text-blue-300 leading-tight" id="summaryTotalAssets">--- 万円</span>
+                    <!-- 統計表示板 (完全配当達成年を含めた7大コア指標カード) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 bg-slate-900 text-white p-3 rounded-xl shadow-lg border border-slate-800">
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-slate-400 block mb-1">💼 現在の総資産合計</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-blue-300 leading-tight block" id="summaryTotalAssets">--- 万円</span>
                         </div>
-                        <div class="text-center p-2.5 bg-slate-800/40 rounded-lg border border-slate-800/50">
-                            <span class="text-[10px] text-slate-400 block mb-1">🛡️ NISA生涯枠達成</span>
-                            <span class="text-sm sm:text-base font-extrabold text-indigo-300 leading-tight" id="nisaLimitYearVal">---</span>
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-slate-400 block mb-1">🛡️ NISA生涯枠達成</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-indigo-300 leading-tight block" id="nisaLimitYearVal">---</span>
                         </div>
-                        <div class="text-center p-2.5 bg-slate-800/40 rounded-lg border border-slate-800/50">
-                            <span class="text-[10px] text-slate-400 block mb-1">💰 年間配当ピーク(手取)</span>
-                            <span class="text-sm sm:text-base font-extrabold text-emerald-300 leading-tight" id="retirementDividendVal">--- 万円</span>
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-slate-400 block mb-1">💰 年間配当ピーク(手取)</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-emerald-300 leading-tight block" id="retirementDividendVal">--- 万円</span>
                         </div>
-                        <div class="text-center p-2.5 bg-slate-800/40 rounded-lg border border-slate-800/50">
-                            <span class="text-[10px] text-slate-400 block mb-1">⏳ 想定資産寿命</span>
-                            <span class="text-sm sm:text-base font-extrabold text-rose-300 leading-tight" id="assetLongevityVal">---</span>
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-emerald-400 block mb-1">👑 完全配当の達成</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-emerald-400 leading-tight block" id="perfectDividendYearVal">---</span>
                         </div>
-                        <div class="text-center p-2.5 bg-slate-800/40 rounded-lg border border-slate-800/50">
-                            <span class="text-[10px] text-slate-400 block mb-1 leading-none" id="summaryTargetYearLabel">30年後 額面総資産</span>
-                            <span class="text-sm sm:text-base font-extrabold text-teal-300 leading-tight" id="finalNominalVal">--- 万円</span>
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-slate-400 block mb-1">⏳ 想定資産寿命</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-rose-300 leading-tight block" id="assetLongevityVal">---</span>
                         </div>
-                        <div class="text-center p-2.5 bg-slate-800/40 rounded-lg border border-slate-800/50">
-                            <span class="text-[10px] text-slate-400 block mb-1 leading-none" id="summaryTargetYearRealLabel">30年後 実質資産</span>
-                            <span class="text-sm sm:text-base font-extrabold text-amber-300 leading-tight" id="finalRealVal">--- 万円</span>
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-slate-400 block mb-1 leading-none" id="summaryTargetYearLabel">30年後 額面総資産</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-teal-300 leading-tight block" id="finalNominalVal">--- 万円</span>
+                        </div>
+                        <div class="text-center p-2 bg-slate-800/40 rounded-lg border border-slate-800/50">
+                            <span class="text-[9px] text-slate-400 block mb-1 leading-none" id="summaryTargetYearRealLabel">30年後 実質資産</span>
+                            <span class="text-xs sm:text-sm font-extrabold text-amber-300 leading-tight block" id="finalRealVal">--- 万円</span>
                         </div>
                     </div>
 
-                    <!-- 📊 上段：総資産・購買力＆各資産別の推移グラフ (高さを400pxに大幅拡張、アセット別の推移ラインを追加) -->
+                    <!-- 📊 上段：総資産・購買力＆各資産別の推移グラフ (面塗りつぶし・チェックボックスON/OFF対応) -->
                     <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm relative">
                         <div class="text-xs font-bold text-slate-700 mb-2 flex justify-between items-center">
                             <span>📈 総資産額・購買力 & 保有資産別の推移 (左軸基準)</span>
-                            <span class="text-[10px] text-slate-400">※目盛りは100万円・1,000万円単位で自動最適化</span>
+                            <span class="text-[10px] text-slate-400 font-normal">※チェックボックスでグラフの表示/非表示を切り替えられます</span>
                         </div>
                         <div class="w-full h-[400px]">
                             <svg id="svgChart" width="100%" height="100%" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff; overflow:visible;">
@@ -460,13 +561,22 @@
                                 </defs>
                                 <g id="gridLines"></g>
                                 <g id="borderLines"></g>
-                                <path id="pathAssetArea" fill="none" />
+                                
+                                <!-- 面塗りつぶし領域 (折れ線の下部、ソリッド半透明) -->
+                                <path id="pathNominalArea" fill="#2563eb" fill-opacity="0.12" style="display: block;" />
+                                <path id="pathRealArea" fill="#f97316" fill-opacity="0.12" style="display: block;" />
+                                <path id="pathUsStockArea" fill="#10b981" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathJpStockArea" fill="#06b6d4" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathRitStockArea" fill="#f59e0b" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathIdxStockArea" fill="#8b5cf6" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathSatStockArea" fill="#ec4899" fill-opacity="0.1" style="display: block;" />
+
+                                <!-- 折れ線パス -->
                                 <path id="pathNominal" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
                                 <path id="pathReal" fill="none" stroke="#f97316" stroke-width="2.5" stroke-dasharray="6,4" stroke-linecap="round" stroke-linejoin="round" />
-                                
-                                <!-- アセット別推移用のパス線 -->
                                 <path id="pathUsStockLine" fill="none" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                                 <path id="pathJpStockLine" fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                <path id="pathRitStockLine" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                                 <path id="pathIdxStockLine" fill="none" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                                 <path id="pathSatStockLine" fill="none" stroke="#ec4899" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                                 
@@ -477,10 +587,11 @@
                                 <circle id="tooltipDotReal" r="5" fill="#f97316" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
                                 <circle id="tooltipDotUsStock" r="4.5" fill="#10b981" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
                                 <circle id="tooltipDotJpStock" r="4.5" fill="#06b6d4" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotRitStock" r="4.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
                                 <circle id="tooltipDotIdxStock" r="4.5" fill="#8b5cf6" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
                                 <circle id="tooltipDotSatStock" r="4.5" fill="#ec4899" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
 
-                                <!-- 対話型ポップアップツールチップカード (上段・資産別内訳に対応して拡張) -->
+                                <!-- ツールチップカード -->
                                 <g id="tooltipBoxLeft" style="display:none; pointer-events:none; z-index: 50;">
                                     <rect x="0" y="0" width="200" height="150" rx="8" fill="#0f172a" fill-opacity="0.95" />
                                     <text id="tooltipYearTextLeft" x="12" y="20" font-size="11" font-weight="bold" fill="#ffffff">経過年</text>
@@ -490,24 +601,49 @@
                                     <text id="tooltipRealText" x="26" y="57" font-size="10" fill="#cbd5e1">実質価値: ---万円</text>
                                     
                                     <circle cx="16" cy="70" r="3" fill="#10b981" />
-                                    <text id="tooltipUsStockText" x="26" y="73" font-size="9" fill="#a7f3d0">🇺🇸米国高配当: ---万円</text>
+                                    <text id="tooltipUsStockText" x="26" y="73" font-size="9" fill="#a7f3d0">🇺🇸米国高配当株: ---万円</text>
                                     <circle cx="16" cy="86" r="3" fill="#06b6d4" />
-                                    <text id="tooltipJpStockText" x="26" y="89" font-size="9" fill="#e0f7fa">🇯🇵日本高配当: ---万円</text>
-                                    <circle cx="16" cy="102" r="3" fill="#8b5cf6" />
-                                    <text id="tooltipIdxStockText" x="26" y="105" font-size="9" fill="#f3e5f5">📈インデックス: ---万円</text>
-                                    <circle cx="16" cy="118" r="3" fill="#ec4899" />
-                                    <text id="tooltipSatStockText" x="26" y="121" font-size="9" fill="#fce4ec">🚀サテライト: ---万円</text>
+                                    <text id="tooltipJpStockText" x="26" y="89" font-size="9" fill="#e0f7fa">🇯🇵日本高配当株: ---万円</text>
+                                    <circle cx="16" cy="102" r="3" fill="#f59e0b" />
+                                    <text id="tooltipRitStockText" x="26" y="105" font-size="9" fill="#fef3c7">🏢REIT: ---万円</text>
+                                    <circle cx="16" cy="118" r="3" fill="#8b5cf6" />
+                                    <text id="tooltipIdxStockText" x="26" y="121" font-size="9" fill="#f3e5f5">📈コア: ---万円</text>
+                                    <circle cx="16" cy="134" r="3" fill="#ec4899" />
+                                    <text id="tooltipSatStockText" x="26" y="137" font-size="9" fill="#fce4ec">🚀サテライト: ---万円</text>
                                 </g>
                             </svg>
                         </div>
-                        <!-- 上段グラフ用の凡例 -->
-                        <div class="bg-slate-100 p-2.5 rounded-lg text-[10px] font-bold text-slate-600 flex flex-wrap justify-center gap-x-5 gap-y-1 mt-2">
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#2563eb] inline-block"></span> 総資産 (名目)</span>
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#f97316] border-dashed border-t inline-block"></span> 実質価値 (購買力)</span>
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#10b981] inline-block"></span> 🇺🇸米国高配当株</span>
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#06b6d4] inline-block"></span> 🇯🇵日本高配当株</span>
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#8b5cf6] inline-block"></span> 📈インデックス</span>
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#ec4899] inline-block"></span> 🚀サテライト</span>
+                        
+                        <!-- 上段グラフ用の凡例 (ON/OFFチェックボックス化) -->
+                        <div class="bg-slate-100 p-2.5 rounded-lg text-[10px] font-bold text-slate-600 flex flex-wrap justify-center gap-x-5 gap-y-1.5 mt-2">
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkNominal" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                <span class="w-3 h-1 bg-[#2563eb] inline-block"></span> 総資産 (名目)
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkReal" checked class="rounded border-slate-300 text-orange-500 focus:ring-orange-400">
+                                <span class="w-3 h-1 bg-[#f97316] border-dashed border-t inline-block"></span> 実質価値 (購買力)
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkUsStock" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                <span class="w-3 h-1 bg-[#10b981] inline-block"></span> 🇺🇸米国高配当株
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkJpStock" checked class="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500">
+                                <span class="w-3 h-1 bg-[#06b6d4] inline-block"></span> 🇯🇵日本高配当株
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkRitStock" checked class="rounded border-slate-300 text-amber-500 focus:ring-amber-500">
+                                <span class="w-3 h-1 bg-[#f59e0b] inline-block"></span> 🏢REITアセット
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkIdxStock" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                                <span class="w-3 h-1 bg-[#8b5cf6] inline-block"></span> 📈コア資産
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkSatStock" checked class="rounded border-slate-300 text-pink-600 focus:ring-pink-500">
+                                <span class="w-3 h-1 bg-[#ec4899] inline-block"></span> 🚀サテライト
+                            </label>
                         </div>
                     </div>
 
@@ -521,6 +657,7 @@
                             <svg id="svgCashChart" width="100%" height="100%" viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff; overflow:visible;">
                                 <g id="cashGridLines"></g>
                                 <g id="cashBorderLines"></g>
+                                <path id="pathCashArea" fill="#b45309" fill-opacity="0.1" style="display: block;" />
                                 <path id="pathCash" fill="none" stroke="#b45309" stroke-width="3" stroke-dasharray="4,2" stroke-linecap="round" stroke-linejoin="round" />
                                 
                                 <rect id="chartOverlayCash" fill="transparent" style="cursor:crosshair;" />
@@ -535,17 +672,20 @@
                                 </g>
                             </svg>
                         </div>
-                        <!-- 中段グラフ用の凡例 -->
+                        <!-- 中段グラフ用の凡例 (ON/OFFチェックボックス化) -->
                         <div class="bg-slate-100 p-2.5 rounded-lg text-[10px] font-bold text-slate-600 flex flex-wrap justify-center gap-x-5 mt-2">
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#b45309] border-dashed border-t inline-block"></span> 💵保有現金</span>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkCash" checked class="rounded border-slate-300 text-amber-800 focus:ring-amber-700">
+                                <span class="w-3 h-1 bg-[#b45309] border-dashed border-t inline-block"></span> 💵保有現金
+                            </label>
                         </div>
                     </div>
 
-                    <!-- 📊 下段：年間分配金の推移グラフ (高さを300pxに大幅拡張) -->
+                    <!-- 📊 下段：年間分配金・年金・生活費の推移グラフ (ON/OFF対応) -->
                     <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm relative">
                         <div class="text-xs font-bold text-slate-700 mb-2 flex justify-between items-center">
                             <span>💰 年間手取り配当インカム推移 (右軸基準)</span>
-                            <span class="text-[10px] text-slate-400">※目盛りは1万円・10万円単位で自動最適化</span>
+                            <span class="text-[10px] text-slate-400 font-normal">※目盛りは1万円・10万円単位で自動最適化</span>
                         </div>
                         <div class="w-full h-[300px]">
                             <svg id="svgDivChart" width="100%" height="100%" viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff; overflow:visible;">
@@ -553,39 +693,100 @@
                                 <g id="divBorderLines"></g>
                                 <path id="pathUsDiv" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                                 <path id="pathJpDiv" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="2,2" stroke-linecap="round" stroke-linejoin="round" />
+                                <path id="pathRitDiv" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="3,1" stroke-linecap="round" stroke-linejoin="round" />
+                                <path id="pathTotalDiv" fill="none" stroke="#e11d48" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                <path id="pathPension" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="4,4" stroke-linecap="round" stroke-linejoin="round" />
+                                <path id="pathWithdrawalHistory" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="1,1" stroke-linecap="round" stroke-linejoin="round" />
+                                <path id="pathReqWithdrawal" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-dasharray="5,3" stroke-linecap="round" stroke-linejoin="round" />
                                 
+                                <path id="pathUsDivArea" fill="#10b981" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathJpDivArea" fill="#0d9488" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathRitDivArea" fill="#d97706" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathTotalDivArea" fill="#e11d48" fill-opacity="0.12" style="display: block;" />
+                                <path id="pathPensionArea" fill="#2563eb" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathWithdrawalHistoryArea" fill="#8b5cf6" fill-opacity="0.1" style="display: block;" />
+                                <path id="pathReqWithdrawalArea" fill="#4f46e5" fill-opacity="0.12" style="display: block;" />
+
                                 <rect id="chartOverlayRight" fill="transparent" style="cursor:crosshair;" />
                                 <line id="tooltipVerticalLineRight" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="3,3" style="display:none;" />
-                                <circle id="tooltipDotUs" r="5" fill="#10b981" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
-                                <circle id="tooltipDotJp" r="5" fill="#0d9488" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotUs" r="4" fill="#10b981" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotJp" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotRit" r="4" fill="#d97706" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotTotalDiv" r="5" fill="#e11d48" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotPension" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotWithdrawalHistory" r="4.5" fill="#8b5cf6" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
+                                <circle id="tooltipDotReqWithdrawal" r="5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5" style="display:none;" />
 
                                 <g id="tooltipBoxRight" style="display:none; pointer-events:none; z-index: 50;">
-                                    <rect width="185" height="74" rx="8" fill="#0f172a" fill-opacity="0.95" />
-                                    <text id="tooltipYearTextRight" x="12" y="20" font-size="11" font-weight="bold" fill="#ffffff">経過年</text>
-                                    <circle cx="16" cy="38" r="3.5" fill="#10b981" />
-                                    <text id="tooltipUsText" x="26" y="41" font-size="10" fill="#a7f3d0">🇺🇸米国配当: ---万円</text>
-                                    <circle cx="16" cy="56" r="3.5" fill="#0d9488" />
-                                    <text id="tooltipJpText" x="26" y="59" font-size="10" fill="#99f6e4">🇯🇵日本配当: ---万円</text>
+                                    <rect width="200" height="142" rx="8" fill="#0f172a" fill-opacity="0.95" />
+                                    <text id="tooltipYearTextRight" x="12" y="16" font-size="10.5" font-weight="bold" fill="#ffffff">経過年</text>
+                                    
+                                    <circle cx="16" cy="30" r="3" fill="#e11d48" />
+                                    <text id="tooltipTotalDivText" x="26" y="33" font-size="9" fill="#fecdd3">配当手取合計: ---万円</text>
+
+                                    <circle cx="16" cy="44" r="3" fill="#4f46e5" />
+                                    <text id="tooltipReqWithdrawalText" x="26" y="47" font-size="9" fill="#c7d2fe">必要生活費: ---万円</text>
+
+                                    <circle cx="16" cy="58" r="3" fill="#2563eb" />
+                                    <text id="tooltipPensionText" x="26" y="61" font-size="9" fill="#93c5fd">年金受給額: ---万円</text>
+
+                                    <circle cx="16" cy="72" r="3" fill="#8b5cf6" />
+                                    <text id="tooltipWithdrawalHistoryText" x="26" y="75" font-size="9" fill="#ddd6fe">資産取崩額: ---万円</text>
+
+                                    <circle cx="16" cy="86" r="3" fill="#10b981" />
+                                    <text id="tooltipUsText" x="26" y="89" font-size="8.5" fill="#a7f3d0">🇺🇸米国配当: ---万円</text>
+                                    
+                                    <circle cx="16" cy="100" r="3" fill="#0d9488" />
+                                    <text id="tooltipJpText" x="26" y="103" font-size="8.5" fill="#99f6e4">🇯🇵日本配当: ---万円</text>
+
+                                    <circle cx="16" cy="114" r="3" fill="#d97706" />
+                                    <text id="tooltipRitText" x="26" y="117" font-size="8.5" fill="#fde68a">🏢REIT分配金: ---万円</text>
                                 </g>
                             </svg>
                         </div>
                         <!-- 下段グラフ用の凡例 -->
-                        <div class="bg-slate-100 p-2.5 rounded-lg text-[10px] font-bold text-slate-600 flex flex-wrap justify-center gap-x-5 mt-2">
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#10b981] inline-block"></span> 🇺🇸米国配当 (年額)</span>
-                            <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-[#0d9488] border-dashed border-t inline-block"></span> 🇯🇵日本配当 (年額)</span>
+                        <div class="bg-slate-100 p-2.5 rounded-lg text-[10px] font-bold text-slate-600 flex flex-wrap justify-center gap-x-5 gap-y-1.5 mt-2">
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkTotalDiv" checked class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                                <span class="w-3 h-1 bg-[#e11d48] inline-block"></span> 💰 配当合計 (手取年額)
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkReqWithdrawal" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span class="w-3 h-1 bg-[#4f46e5] border-dashed border-t inline-block"></span> 💸 生活費 (インフレ考慮後)
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkPension" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                <span class="w-3 h-1 bg-[#2563eb] border-dashed border-t inline-block"></span> 👵 年金受給額
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkWithdrawalHistory" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                                <span class="w-3 h-1 bg-[#8b5cf6] border-dashed border-t inline-block"></span> ✂️ 定率取崩額
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkUsDiv" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                <span class="w-3 h-1 bg-[#10b981] inline-block"></span> 🇺🇸米国配当
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkJpDiv" checked class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+                                <span class="w-3 h-1 bg-[#0d9488] border-dashed border-t inline-block"></span> 🇯🇵日本配当
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="chkRitDiv" checked class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                                <span class="w-3 h-1 bg-[#d97706] border-dashed border-t inline-block"></span> 🏢REIT分配金
+                            </label>
                         </div>
                     </div>
 
                 </div>
             </div>
 
-            <!-- 各年別の推移詳細シミュレーションテーブル (最下部に移動し、全体の幅に拡大) -->
+            <!-- 各年別の推移詳細シミュレーションテーブル (全体の幅に拡大) -->
             <div class="border-t border-slate-100 bg-slate-50/50 p-6 sm:p-8">
-                <div class="flex justify-between items-center mb-4">
+                <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
                         <span>📊</span> 1年毎の精密推移シミュレーション内訳
                     </h3>
-                    <span class="text-xs text-slate-400">※インフレを考慮した必要生活費と、賄いきれない生活費の不足額を新規追加。</span>
+                    <span class="text-xs text-slate-400">※特定口座を含め、すべての資産別およびインカム内訳、年金を網羅した詳細表。</span>
                 </div>
                 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                     <table class="min-w-full divide-y divide-slate-200 text-xs">
@@ -598,11 +799,14 @@
                                 <!-- 現在の資産別保有額の追加 -->
                                 <th class="p-3 text-right bg-slate-100 text-emerald-800">🇺🇸米国高配当株</th>
                                 <th class="p-3 text-right bg-slate-100 text-teal-800">🇯🇵日本高配当株</th>
-                                <th class="p-3 text-right bg-slate-100 text-purple-800">📈インデックス</th>
+                                <th class="p-3 text-right bg-slate-100 text-amber-800">🏢REIT資産</th>
+                                <th class="p-3 text-right bg-slate-100 text-purple-800">📈コア [インデックス等]</th>
                                 <th class="p-3 text-right bg-slate-100 text-pink-800">🚀サテライト</th>
                                 <th class="p-3 text-right text-indigo-700 bg-indigo-50 font-bold">年間必要生活費<br>(インフレ調整)</th>
                                 <th class="p-3 text-right text-emerald-700 bg-slate-100">🇺🇸米国配当</th>
                                 <th class="p-3 text-right text-teal-700 bg-slate-100">🇯🇵日本配当</th>
+                                <th class="p-3 text-right text-amber-700 bg-slate-100">🏢REIT分配</th>
+                                <th class="p-3 text-right text-blue-700 bg-blue-50 font-bold">👵年金受給額</th>
                                 <th class="p-3 text-right text-emerald-800 bg-slate-100 font-bold">配当手取合計</th>
                                 <th class="p-3 text-right text-orange-600 bg-slate-100 font-bold">定率取崩額<br><span class="text-[9px] font-normal text-slate-500">(不足額自動補填)</span></th>
                                 <th class="p-3 text-right text-rose-600 bg-slate-100">インデックス等補填額</th>
@@ -620,16 +824,79 @@
 
         <!-- フッター -->
         <div class="bg-slate-100 text-slate-500 text-xs p-4 text-center border-t border-slate-200">
-            ※本シミュレーションは一定 of 利回り・増配率・インフレ率が継続したと仮定した簡易シミュレーションです。投資の意思決定は自己の責任において行ってください。
+            ※本シミュレーションは一定の利回り・増配率・インフレ率が継続したと仮定した簡易シミュレーションです。投資の意思決定は自己の責任において行ってください。
         </div>
 
     </div>
 
-    <!-- 各種計算＆SVGリアルタイム描画スクリプト（外部ライブラリを完全排除） -->
+    <!-- 各種計算＆SVGリアルタイム描画スクリプト -->
     <script>
+        // 🚨 システムの標準デフォルト設定オブジェクト（すべて0、期間のみ30、補填OFF）
+        const SYSTEM_DEFAULTS = {
+            initUsStock: 0,
+            initJpStock: 0,
+            initRitStock: 0,
+            initIdxStock: 0,
+            initSatStock: 0,
+            initCash: 0,
+            initNisaGrowth: 0,
+            initNisaTsumitate: 0,
+            planGrowthAmount: 0,
+            planGrowthTiming: 'lump',
+            planGrowthTarget: 'us',
+            planTsumitateAmount: 0,
+            planTsumitateTiming: 'monthly',
+            planTsumitateTarget: 'core',
+            taxUsMonthly: 0,
+            taxJpMonthly: 0,
+            taxRitMonthly: 0,
+            taxIdxMonthly: 0,
+            taxSatMonthly: 0,
+            taxUsSpot: 0,
+            taxJpSpot: 0,
+            taxRitSpot: 0,
+            taxIdxSpot: 0,
+            taxSatSpot: 0,
+            taxDuration: 0,
+            workDuration: 0,
+            workIncome: 0,
+            pensionStartYear: 20,
+            pensionAmount: 0,
+            pensionGrowth: 0,
+            customWithdrawStartYear: 1,
+            autoWithdraw: false,
+            customWithdrawRate: 0,
+            usYield: 0,
+            usGrowth: 0,
+            jpYield: 0,
+            jpGrowth: 0,
+            ritYield: 0,
+            ritGrowth: 0,
+            coreReturn: 0,
+            satReturn: 0,
+            annualWithdrawal: 0,
+            inflationRate: 0,
+            simulationHorizon: 30,
+            chkNominal: true,
+            chkReal: true,
+            chkUsStock: true,
+            chkJpStock: true,
+            chkRitStock: true,
+            chkIdxStock: true,
+            chkSatStock: true,
+            chkCash: true,
+            chkUsDiv: true,
+            chkJpDiv: true,
+            chkRitDiv: true,
+            chkTotalDiv: true,
+            chkReqWithdrawal: true,
+            chkPension: true,
+            chkWithdrawalHistory: true
+        };
+
         // 🚨 ゼロ除算防止ヘルパー
-        function portfolioValueWithSafety(a, b, c) {
-            const sum = a + b + c;
+        function portfolioValueWithSafety(a, b, c, d) {
+            const sum = a + b + c + d;
             return sum <= 0 ? 1 : sum;
         }
 
@@ -663,28 +930,33 @@
             usGrowthVal: document.getElementById('usGrowthVal'),
             jpYieldVal: document.getElementById('jpYieldVal'),
             jpGrowthVal: document.getElementById('jpGrowthVal'),
-            annualReturnVal: document.getElementById('annualReturnVal'),
+            ritYieldVal: document.getElementById('ritYieldVal'),
+            ritGrowthVal: document.getElementById('ritGrowthVal'),
+            coreReturnVal: document.getElementById('coreReturnVal'),
+            satReturnVal: document.getElementById('satReturnVal'),
             annualWithdrawalVal: document.getElementById('annualWithdrawalVal'),
             inflationRateVal: document.getElementById('inflationRateVal'),
             simulationHorizonVal: document.getElementById('simulationHorizonVal'),
             workDurationVal: document.getElementById('workDurationVal'),
             workIncomeVal: document.getElementById('workIncomeVal'),
+            pensionStartYearVal: document.getElementById('pensionStartYearVal'),
+            pensionAmountVal: document.getElementById('pensionAmountVal'),
+            pensionGrowthVal: document.getElementById('pensionGrowthVal'),
             customWithdrawStartYearVal: document.getElementById('customWithdrawStartYearVal'),
             customWithdrawRateVal: document.getElementById('customWithdrawRateVal'),
             summaryTotalAssets: document.getElementById('summaryTotalAssets'),
             summaryTargetYearLabel: document.getElementById('summaryTargetYearLabel'),
-            summaryTargetYearRealLabel: document.getElementById('summaryTargetYearRealLabel'), // 追加：実質軸ラベル
+            summaryTargetYearRealLabel: document.getElementById('summaryTargetYearRealLabel'), 
             retirementDividend: document.getElementById('retirementDividendVal'),
             finalReal: document.getElementById('finalRealVal'),
             nisaProgressText: document.getElementById('nisaProgressText'),
             currentTotalAssets: document.getElementById('summaryTotalAssets'),
             txtNisaGrowthUsed: document.getElementById('txtNisaGrowthUsed'),
             txtNisaTsumitateUsed: document.getElementById('txtNisaTsumitateUsed'),
-            
-            // サマリーボード拡張用の新規取得
             nisaLimitYearVal: document.getElementById('nisaLimitYearVal'),
             assetLongevityVal: document.getElementById('assetLongevityVal'),
-            finalNominalVal: document.getElementById('finalNominalVal')
+            finalNominalVal: document.getElementById('finalNominalVal'),
+            perfectDividendYearVal: document.getElementById('perfectDividendYearVal') 
         };
 
         // 安全にエラーメッセージをキャッチして画面最上部に表示する
@@ -719,15 +991,46 @@
             return `${manen.toLocaleString()} 万円`;
         }
 
+        // 🚨 NISAメーター進捗更新関数の定義
+        function updateNisaProgress(growthUsed, tsumitateUsed) {
+            const totalUsed = growthUsed + tsumitateUsed;
+            const usagePercent = (totalUsed / 18000000) * 100;
+            const remaining = Math.max(0, 18000000 - totalUsed);
+
+            if (values.nisaProgressText) {
+                values.nisaProgressText.textContent = `現在：約 ${(totalUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円（利用率 ${usagePercent.toFixed(1)}%）/ 生涯残枠：約 ${(remaining / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円`;
+            }
+            
+            // 成長投資枠・つみたて投資枠の利用実績表示の同期更新
+            if (values.txtNisaGrowthUsed) {
+                values.txtNisaGrowthUsed.textContent = `${(growthUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円 (上限1,200万)`;
+            }
+            if (values.txtNisaTsumitateUsed) {
+                values.txtNisaTsumitateUsed.textContent = `${(tsumitateUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円`;
+            }
+
+            const growthPercent = (growthUsed / 18000000) * 100;
+            const tsumitatePercent = (tsumitateUsed / 18000000) * 100;
+            
+            const nisaGrowthBar = document.getElementById('nisaGrowthBar');
+            const nisaTsumitateBar = document.getElementById('nisaTsumitateBar');
+            const nisaRemainingBar = document.getElementById('nisaRemainingBar');
+
+            if (nisaGrowthBar) nisaGrowthBar.style.width = `${growthPercent}%`;
+            if (nisaTsumitateBar) nisaTsumitateBar.style.width = `${tsumitatePercent}%`;
+            if (nisaRemainingBar) nisaRemainingBar.style.width = `${100 - (growthPercent + tsumitatePercent)}%`;
+        }
+
         // シミュレーション計算ロジック
         function runSimulation(inputs, sliders) {
             const startUs = Math.max(0, isNaN(parseFloat(inputs.initUsStock.value)) ? 0 : parseFloat(inputs.initUsStock.value));
             const startJp = Math.max(0, isNaN(parseFloat(inputs.initJpStock.value)) ? 0 : parseFloat(inputs.initJpStock.value));
+            const startRit = Math.max(0, isNaN(parseFloat(safeGet('initRitStock').value)) ? 0 : parseFloat(safeGet('initRitStock').value));
             const startIdx = Math.max(0, isNaN(parseFloat(inputs.initIdxStock.value)) ? 0 : parseFloat(inputs.initIdxStock.value));
             const startSat = Math.max(0, isNaN(parseFloat(inputs.initSatStock.value)) ? 0 : parseFloat(inputs.initSatStock.value));
             const startCash = Math.max(0, isNaN(parseFloat(inputs.initCash.value)) ? 0 : parseFloat(inputs.initCash.value));
             
-            const initialTotal = startUs + startJp + startIdx + startSat + startCash;
+            const initialTotal = startUs + startJp + startRit + startIdx + startSat + startCash;
 
             let currentGrowthUsed = parseFloat(inputs.initNisaGrowth.value) || 0;
             let currentTsumitateUsed = parseFloat(inputs.initNisaTsumitate.value) || 0;
@@ -749,14 +1052,16 @@
             const pTsumitateTiming = inputs.planTsumitateTiming.value;
             const pTsumitateTarget = inputs.planTsumitateTarget.value;
 
-            // 新NISA外の通常投資パラメータ
+            // 特定口座投資パラメータ
             const taxUsMonthly = Math.max(0, parseFloat(safeGet('taxUsMonthly').value) || 0) * 10000;
             const taxJpMonthly = Math.max(0, parseFloat(safeGet('taxJpMonthly').value) || 0) * 10000;
+            const taxRitMonthly = Math.max(0, parseFloat(safeGet('taxRitMonthly').value) || 0) * 10000;
             const taxIdxMonthly = Math.max(0, parseFloat(safeGet('taxIdxMonthly').value) || 0) * 10000;
             const taxSatMonthly = Math.max(0, parseFloat(safeGet('taxSatMonthly').value) || 0) * 10000;
 
             const taxUsSpot = Math.max(0, parseFloat(safeGet('taxUsSpot').value) || 0) * 10000;
             const taxJpSpot = Math.max(0, parseFloat(safeGet('taxJpSpot').value) || 0) * 10000;
+            const taxRitSpot = Math.max(0, parseFloat(safeGet('taxRitSpot').value) || 0) * 10000;
             const taxIdxSpot = Math.max(0, parseFloat(safeGet('taxIdxSpot').value) || 0) * 10000;
             const taxSatSpot = Math.max(0, parseFloat(safeGet('taxSatSpot').value) || 0) * 10000;
 
@@ -768,6 +1073,11 @@
             const workDuration = Math.max(0, isNaN(parseInt(sliders.workDuration.value)) ? 0 : parseInt(sliders.workDuration.value));
             const workIncome = (isNaN(parseFloat(sliders.workIncome.value)) ? 0 : parseFloat(sliders.workIncome.value)) * 10000;
 
+            // 年金設定
+            const pensionStartYear = isNaN(parseInt(safeGet('pensionStartYear').value)) ? 20 : parseInt(safeGet('pensionStartYear').value);
+            const pensionAmount = (isNaN(parseFloat(safeGet('pensionAmount').value)) ? 0 : parseFloat(safeGet('pensionAmount').value)) * 10000;
+            const pensionGrowth = (isNaN(parseFloat(safeGet('pensionGrowth').value)) ? 0 : parseFloat(safeGet('pensionGrowth').value)) / 100;
+
             // 定率取り崩し設定 & 自動取り崩し補填フラグ
             const customWithdrawStartYear = isNaN(parseInt(sliders.customWithdrawStartYear.value)) ? 10 : parseInt(sliders.customWithdrawStartYear.value);
             const customWithdrawRate = (isNaN(parseFloat(sliders.customWithdrawRate.value)) ? 0 : parseFloat(sliders.customWithdrawRate.value)) / 100;
@@ -775,10 +1085,17 @@
 
             const usYield = (isNaN(parseFloat(sliders.usYield.value)) ? 0 : parseFloat(sliders.usYield.value)) / 100;
             const usGrowth = (isNaN(parseFloat(sliders.usGrowth.value)) ? 0 : parseFloat(sliders.usGrowth.value)) / 100;
+            
             const jpYield = (isNaN(parseFloat(sliders.jpYield.value)) ? 0 : parseFloat(sliders.jpYield.value)) / 100;
             const jpGrowth = (isNaN(parseFloat(sliders.jpGrowth.value)) ? 0 : parseFloat(sliders.jpGrowth.value)) / 100;
 
-            const rate = (isNaN(parseFloat(sliders.annualReturn.value)) ? 0 : parseFloat(sliders.annualReturn.value)) / 100;
+            const ritYield = (isNaN(parseFloat(safeGet('ritYield').value)) ? 0 : parseFloat(safeGet('ritYield').value)) / 100;
+            const ritGrowth = (isNaN(parseFloat(safeGet('ritGrowth').value)) ? 0 : parseFloat(safeGet('ritGrowth').value)) / 100;
+
+            // 分離された期待リターン
+            const coreRate = (isNaN(parseFloat(sliders.coreReturn.value)) ? 0 : parseFloat(sliders.coreReturn.value)) / 100;
+            const satRate = (isNaN(parseFloat(sliders.satReturn.value)) ? 0 : parseFloat(sliders.satReturn.value)) / 100;
+
             const withdraw = isNaN(parseFloat(sliders.annualWithdrawal.value)) ? 0 : parseFloat(sliders.annualWithdrawal.value);
             const inflation = (isNaN(parseFloat(sliders.inflationRate.value)) ? 0 : parseFloat(sliders.inflationRate.value)) / 100;
 
@@ -786,34 +1103,40 @@
             let realData = [initialTotal];
             let usDivData = [startUs * usYield];
             let jpDivData = [startJp * jpYield];
-            let totalDivData = [usDivData[0] + jpDivData[0]];
+            let ritDivData = [startRit * ritYield];
+            let totalDivData = [usDivData[0] + jpDivData[0] + ritDivData[0]];
             let realWithdrawalData = [0]; 
             let cashData = [startCash]; // 1年毎の現金プールデータ
             let customWithdrawHistory = [0]; // 定率取崩額の履歴を保存
 
-            // 各保有資産別の推移履歴を格納する配列
+            // 各保有資産別の推移履歴
             let usStockHistory = [startUs];
             let jpStockHistory = [startJp];
+            let ritStockHistory = [startRit];
             let idxStockHistory = [startIdx];
             let satStockHistory = [startSat];
 
             let requiredWithdrawalData = [withdraw]; 
             let finalDeficitData = [0];
+            let pensionHistory = [0];
 
             let nisaGrowthAccumulated = [currentGrowthUsed];
             let nisaTsumitateAccumulated = [currentTsumitateUsed];
 
             let cUs = startUs;
             let cJp = startJp;
+            let cRit = startRit;
             let cIdx = startIdx;
             let cSat = startSat;
-            let cCash = startCash; // 現在の現金状態
+            let cCash = startCash; 
 
             let nisaStoppedYear = 999; 
+            let firstPerfectDividendYear = -1; 
 
             for (let t = 1; t <= simulationYears; t++) {
                 let growthAppliedUs = 0;
                 let growthAppliedJp = 0;
+                let growthAppliedRit = 0;
                 let growthAppliedIdx = 0;
 
                 let tsumitateAppliedUs = 0;
@@ -822,7 +1145,6 @@
 
                 const totalNisaUsedBefore = currentGrowthUsed + currentTsumitateUsed;
 
-                // 1,800万円に達するまでNISA積立を実行
                 if (totalNisaUsedBefore < 18000000) {
                     const remainingGrowthLimit = Math.max(0, 12000000 - currentGrowthUsed);
                     const currentYearGrowthAdd = Math.min(pGrowthAmt, remainingGrowthLimit);
@@ -830,7 +1152,8 @@
 
                     if (pGrowthTarget === 'us') growthAppliedUs += currentYearGrowthAdd;
                     else if (pGrowthTarget === 'jp') growthAppliedJp += currentYearGrowthAdd;
-                    else if (pGrowthTarget === 'index') growthAppliedIdx += currentYearGrowthAdd;
+                    else if (pGrowthTarget === 'reit') growthAppliedRit += currentYearGrowthAdd;
+                    else if (pGrowthTarget === 'core') growthAppliedIdx += currentYearGrowthAdd;
 
                     const totalNisaUsedCurrent = currentGrowthUsed + currentTsumitateUsed;
                     const remainingTotalNisaLimit = Math.max(0, 18000000 - totalNisaUsedCurrent);
@@ -839,9 +1162,9 @@
 
                     if (pTsumitateTarget === 'us') tsumitateAppliedUs += currentYearTsumitateAdd;
                     else if (pTsumitateTarget === 'jp') tsumitateAppliedJp += currentYearTsumitateAdd;
-                    else if (pTsumitateTarget === 'index') tsumitateAppliedIdx += currentYearTsumitateAdd;
+                    else if (pTsumitateTarget === 'core') tsumitateAppliedIdx += currentYearTsumitateAdd;
                 } else if (nisaStoppedYear === 999) {
-                    nisaStoppedYear = t - 1; // 上限に達して積立がストップした年を記録
+                    nisaStoppedYear = t - 1; 
                 }
 
                 nisaGrowthAccumulated.push(currentGrowthUsed);
@@ -850,13 +1173,16 @@
                 // 配当金の計算
                 let usDiv = cUs * usYield * Math.pow(1 + usGrowth, t - 1);
                 let jpDiv = cJp * jpYield * Math.pow(1 + jpGrowth, t - 1);
+                let ritDiv = cRit * ritYield * Math.pow(1 + ritGrowth, t - 1);
                 
                 usDiv = Math.min(usDiv, cUs * 0.2);
                 jpDiv = Math.min(jpDiv, cJp * 0.2);
+                ritDiv = Math.min(ritDiv, cRit * 0.2);
 
                 usDivData.push(usDiv);
                 jpDivData.push(jpDiv);
-                const currentYearDividend = usDiv + jpDiv;
+                ritDivData.push(ritDiv);
+                const currentYearDividend = usDiv + jpDiv + ritDiv;
                 totalDivData.push(currentYearDividend);
 
                 // ① 配当金を全額現金資産に加算
@@ -867,68 +1193,82 @@
                     cCash += workIncome;
                 }
 
+                // ③ 年金の受給を加算
+                let currentPension = 0;
+                if (t >= pensionStartYear) {
+                    currentPension = pensionAmount * Math.pow(1 + pensionGrowth, t - pensionStartYear);
+                }
+                pensionHistory.push(currentPension);
+                cCash += currentPension;
+
                 // NISA積立計画額の計算
                 let nisaInvestmentRequired = 0;
                 const isAccumulatingPeriod = (totalNisaUsedBefore < 18000000);
                 if (isAccumulatingPeriod) {
-                    nisaInvestmentRequired = (growthAppliedUs + tsumitateAppliedUs) + (growthAppliedIdx + tsumitateAppliedIdx) + (growthAppliedJp + tsumitateAppliedJp);
+                    nisaInvestmentRequired = (growthAppliedUs + tsumitateAppliedUs) + (growthAppliedIdx + tsumitateAppliedIdx) + (growthAppliedJp + tsumitateAppliedJp) + (growthAppliedRit);
                 }
 
-                // 通常投資プランの積立金額の算出
+                // 特定口座投資プランの積立金額の算出
                 let taxInvestmentRequired = 0;
-                let lumpUsTax = 0, lumpJpTax = 0, lumpIdxTax = 0, lumpSatTax = 0;
-                let monthlyUsTax = 0, monthlyJpTax = 0, monthlyIdxTax = 0, monthlySatTax = 0;
+                let lumpUsTax = 0, lumpJpTax = 0, lumpRitTax = 0, lumpIdxTax = 0, lumpSatTax = 0;
+                let monthlyUsTax = 0, monthlyJpTax = 0, monthlyRitTax = 0, monthlyIdxTax = 0, monthlySatTax = 0;
 
                 if (t <= taxDuration) {
                     lumpUsTax = taxUsSpot;
                     lumpJpTax = taxJpSpot;
+                    lumpRitTax = taxRitSpot;
                     lumpIdxTax = taxIdxSpot;
                     lumpSatTax = taxSatSpot;
 
                     monthlyUsTax = taxUsMonthly * 12;
                     monthlyJpTax = taxJpMonthly * 12;
+                    monthlyRitTax = taxRitMonthly * 12;
                     monthlyIdxTax = taxIdxMonthly * 12;
                     monthlySatTax = taxSatMonthly * 12;
 
-                    taxInvestmentRequired = (lumpUsTax + lumpJpTax + lumpIdxTax + lumpSatTax) + (monthlyUsTax + monthlyJpTax + monthlyIdxTax + monthlySatTax);
+                    taxInvestmentRequired = (lumpUsTax + lumpJpTax + lumpRitTax + lumpIdxTax + lumpSatTax) + (monthlyUsTax + monthlyJpTax + monthlyRitTax + monthlyIdxTax + monthlySatTax);
                 }
 
                 const currentRequiredWithdrawal = withdraw * Math.pow(1 + inflation, t);
                 requiredWithdrawalData.push(currentRequiredWithdrawal);
 
-                // ③ 定率取り崩し計算の補正＆実行
+                // 完全配当＆年金インカム達成の検証
+                if (firstPerfectDividendYear === -1 && (currentYearDividend + currentPension) >= currentRequiredWithdrawal && currentRequiredWithdrawal > 0) {
+                    firstPerfectDividendYear = t;
+                }
+
+                // ④ 定率取り崩し計算の補正＆実行
                 let customWithdrawAmount = 0;
                 if (t >= customWithdrawStartYear) {
-                    const portfolioVal = cUs + cJp + cIdx;
+                    const portfolioVal = cUs + cJp + cRit + cIdx;
                     
                     if (autoWithdraw) {
-                        // 支払うべき生活費と積立投資資金に対して手元現金がマイナスになる分だけを取り崩す（自動補填）
                         const tempCashBalance = cCash - (currentRequiredWithdrawal + nisaInvestmentRequired + taxInvestmentRequired);
                         if (tempCashBalance < 0) {
                             customWithdrawAmount = Math.min(portfolioVal, -tempCashBalance);
                         }
                     } else {
-                        // 通常の定率指定取り崩し
                         customWithdrawAmount = portfolioVal * customWithdrawRate;
                     }
 
                     if (portfolioVal > 0 && customWithdrawAmount > 0) {
-                        const safetyVal = portfolioValueWithSafety(cUs, cJp, cIdx);
+                        const safetyVal = portfolioValueWithSafety(cUs, cJp, cRit, cIdx);
                         cUs -= customWithdrawAmount * (cUs / safetyVal);
                         cJp -= customWithdrawAmount * (cJp / safetyVal);
+                        cRit -= customWithdrawAmount * (cRit / safetyVal);
                         cIdx -= customWithdrawAmount * (cIdx / safetyVal);
                         cCash += customWithdrawAmount;
                     }
                 }
                 customWithdrawHistory.push(customWithdrawAmount); 
 
-                // ④ NISA新規積立金 ＋ 通常積立金を「cCash」から控除
+                // ⑤ NISA新規積立金 ＋ 通常積立金を「cCash」から控除
                 cCash -= (nisaInvestmentRequired + taxInvestmentRequired);
 
-                // ⑤ 年間生活費を「cCash」から減算
+                // ⑥ 年間生活費を「cCash」から減算
                 cCash -= currentRequiredWithdrawal;
 
-                // ⑥ それでも現金が赤字の場合は株式アセットから「身を削る補填」を実行
+                // ⑦ それでも現金が赤字の場合は株式アセットから「身を削る補填」を実行
                 let actualCut = 0;
                 let finalDeficit = 0; 
                 
@@ -944,15 +1284,17 @@
                         actualCut = cIdx;
                         cIdx = 0;
 
-                        const highYieldVal = cUs + cJp;
+                        const highYieldVal = cUs + cJp + cRit;
                         if (highYieldVal > 0) {
                             const usWithdraw = Math.min(cUs, remDeficit * (cUs / highYieldVal));
                             const jpWithdraw = Math.min(cJp, remDeficit * (cJp / highYieldVal));
+                            const ritWithdraw = Math.min(cRit, remDeficit * (cRit / highYieldVal));
                             cUs -= usWithdraw;
                             cJp -= jpWithdraw;
-                            actualCut += (usWithdraw + jpWithdraw);
+                            cRit -= ritWithdraw;
+                            actualCut += (usWithdraw + jpWithdraw + ritWithdraw);
                             
-                            const doubleRem = remDeficit - (usWithdraw + jpWithdraw);
+                            const doubleRem = remDeficit - (usWithdraw + jpWithdraw + ritWithdraw);
                             if (doubleRem > 0) {
                                 const satWithdraw = Math.min(cSat, doubleRem);
                                 cSat -= satWithdraw;
@@ -976,51 +1318,65 @@
                 realWithdrawalData.push(actualCut);
                 finalDeficitData.push(finalDeficit);
 
-                // ⑦ 株式アセットの複利運用および積立実行
-                let lumpUs = lumpUsTax, lumpJp = lumpJpTax, lumpIdx = lumpIdxTax, lumpSat = lumpSatTax;
-                let monthlyUs = monthlyUsTax, monthlyJp = monthlyJpTax, monthlyIdx = monthlyIdxTax, monthlySat = monthlySatTax;
+                // ⑧ 株式アセットの複利運用および追加積立実行
+                let lumpUs = lumpUsTax, lumpJp = lumpJpTax, lumpRit = lumpRitTax, lumpIdx = lumpIdxTax, lumpSat = lumpSatTax;
+                let monthlyUs = monthlyUsTax, monthlyJp = monthlyJpTax, monthlyRit = monthlyRitTax, monthlyIdx = monthlyIdxTax, monthlySat = monthlySatTax;
 
                 if (isAccumulatingPeriod) {
                     if (pGrowthTiming === 'lump') {
-                        lumpUs += growthAppliedUs; lumpJp += growthAppliedJp; lumpIdx += growthAppliedIdx;
+                        if (pGrowthTarget === 'us') lumpUs += growthAppliedUs;
+                        else if (pGrowthTarget === 'jp') lumpJp += growthAppliedJp;
+                        else if (pGrowthTarget === 'reit') lumpRit += growthAppliedRit;
+                        else if (pGrowthTarget === 'core') lumpIdx += growthAppliedIdx;
                     } else {
-                        monthlyUs += growthAppliedUs; monthlyJp += growthAppliedJp; monthlyIdx += growthAppliedIdx;
+                        if (pGrowthTarget === 'us') monthlyUs += growthAppliedUs;
+                        else if (pGrowthTarget === 'jp') monthlyJp += growthAppliedJp;
+                        else if (pGrowthTarget === 'reit') monthlyRit += growthAppliedRit;
+                        else if (pGrowthTarget === 'core') monthlyIdx += growthAppliedIdx;
                     }
 
                     if (pTsumitateTiming === 'lump') {
-                        lumpUs += tsumitateAppliedUs; lumpJp += tsumitateAppliedJp; lumpIdx += tsumitateAppliedIdx;
+                        if (pTsumitateTarget === 'us') lumpUs += tsumitateAppliedUs;
+                        else if (pTsumitateTarget === 'jp') lumpJp += tsumitateAppliedJp;
+                        else if (pTsumitateTarget === 'core') lumpIdx += tsumitateAppliedIdx;
                     } else {
-                        monthlyUs += tsumitateAppliedUs; monthlyJp += tsumitateAppliedJp; monthlyIdx += tsumitateAppliedIdx;
+                        if (pTsumitateTarget === 'us') monthlyUs += tsumitateAppliedUs;
+                        else if (pTsumitateTarget === 'jp') monthlyJp += tsumitateAppliedJp;
+                        else if (pTsumitateTarget === 'core') monthlyIdx += tsumitateAppliedIdx;
                     }
                 }
 
-                // 年初一括購入アセットの反映
                 cUs += lumpUs;
                 cJp += lumpJp;
+                cRit += lumpRit;
                 cIdx += lumpIdx;
                 cSat += lumpSat;
 
-                // 月次複利ループ (12ヶ月) でアセットを成長
-                const monthlyRate = rate / 12;
+                const coreMonthlyRate = coreRate / 12;
+                const satMonthlyRate = satRate / 12;
+                const highYieldMonthlyRate = coreRate / 12; 
+
                 for (let m = 1; m <= 12; m++) {
                     cUs += (monthlyUs / 12);
                     cJp += (monthlyJp / 12);
+                    cRit += (monthlyRit / 12);
                     cIdx += (monthlyIdx / 12);
                     cSat += (monthlySat / 12);
 
-                    cUs *= (1 + monthlyRate);
-                    cJp *= (1 + monthlyRate);
-                    cIdx *= (1 + monthlyRate);
-                    cSat *= (1 + monthlyRate);
+                    cUs *= (1 + highYieldMonthlyRate);
+                    cJp *= (1 + highYieldMonthlyRate);
+                    cRit *= (1 + highYieldMonthlyRate);
+                    cIdx *= (1 + coreMonthlyRate);
+                    cSat *= (1 + satMonthlyRate);
                 }
 
-                // 年末時点のアセットクラス残高を追跡保存
                 usStockHistory.push(cUs);
                 jpStockHistory.push(cJp);
+                ritStockHistory.push(cRit);
                 idxStockHistory.push(cIdx);
                 satStockHistory.push(cSat);
 
-                let cTotal = cUs + cJp + cIdx + cSat + cCash;
+                let cTotal = cUs + cJp + cRit + cIdx + cSat + cCash;
                 if (cTotal < 0) cTotal = 0;
                 nominalData.push(cTotal);
                 realData.push(cTotal / Math.pow(1 + inflation, t));
@@ -1032,28 +1388,32 @@
                 realData, 
                 usDivData, 
                 jpDivData, 
+                ritDivData, 
                 totalDivData, 
                 realWithdrawalData, 
                 cashData, 
                 customWithdrawHistory, 
+                pensionHistory, 
                 requiredWithdrawalData,
                 finalDeficitData,
                 usStockHistory, 
                 jpStockHistory,
+                ritStockHistory, 
                 idxStockHistory,
                 satStockHistory,
                 nisaGrowthAccumulated, 
                 nisaTsumitateAccumulated, 
                 duration: limitYear, 
-                nisaStoppedYear, // 追加：NISA枠達成年
+                nisaStoppedYear, 
                 simulationYears, 
                 finalGrowth: currentGrowthUsed, 
-                finalTsumitate: currentTsumitateUsed 
+                finalTsumitate: currentTsumitateUsed,
+                firstPerfectDividendYear 
             };
         }
 
-        // 🎨 SVG描画 (総資産：400px、現金・分配金：各300px高に拡張。キリの良い目盛りで自動調整)
-        function drawSvgChart(nominalData, realData, usDivData, jpDivData, cashData, simulationYears, duration, usStockHistory, jpStockHistory, idxStockHistory, satStockHistory) {
+        // 🎨 SVG描画 (折れ線グラフ線から下限値までのソリッド半透明カラー塗りつぶし・チェックボックスON/OFF制御対応)
+        function drawSvgChart(nominalData, realData, usDivData, jpDivData, ritDivData, totalDivData, requiredWithdrawalData, cashData, pensionHistory, customWithdrawHistory, simulationYears, duration, usStockHistory, jpStockHistory, ritStockHistory, idxStockHistory, satStockHistory) {
             
             // --- ① 上段：総資産・購買力 & 各資産別の推移（高さ400px） ---
             const svgLeft = safeGet('svgChart');
@@ -1064,7 +1424,7 @@
             const gW = w - pL - pR, gH = h - pT - pB;
 
             const rawMaxAsset = Math.max(...nominalData, ...realData, 1000000);
-            const rawRoundBase = 1000000; // 100万円単位
+            const rawRoundBase = 1000000; 
             const roundAssetMultiplier = Math.ceil((rawMaxAsset * 1.15) / rawRoundBase);
             const maxAssetRounded = roundAssetMultiplier * rawRoundBase; 
 
@@ -1103,23 +1463,125 @@
 
             const getPointsStr = (data, yFunc) => data.map((v, yr) => `${getX(yr).toFixed(1)},${yFunc(v).toFixed(1)}`).join(' ');
             const makePathD = (pts) => pts.split(' ').map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.replace(',', ' ')}`).join(' ');
+            
+            // 下限（Y軸のボトムライン）でパスを閉じるためのポリゴンパス作成関数（ソリッド半透明用）
+            const makeAreaD = (pts, bottomYVal) => {
+                if(!pts) return '';
+                const pArr = pts.split(' ');
+                const firstX = pArr[0].split(',')[0];
+                const lastX = pArr[pArr.length - 1].split(',')[0];
+                const bottomY = bottomYVal.toFixed(1);
+                return `M ${firstX} ${bottomY} L ${pts.replace(/,/g, ' ')} L ${lastX} ${bottomY} Z`;
+            };
 
+            const topBottomY = pT + gH; // 🚨 上段グラフの最下部Y座標
+
+            // 1. 各項目のチェックボックス状態を取得
+            const showNominal = safeGet('chkNominal').checked;
+            const showReal = safeGet('chkReal').checked;
+            const showUsStock = safeGet('chkUsStock').checked;
+            const showJpStock = safeGet('chkJpStock').checked;
+            const showRitStock = safeGet('chkRitStock').checked;
+            const showIdxStock = safeGet('chkIdxStock').checked;
+            const showSatStock = safeGet('chkSatStock').checked;
+
+            // 2. 各折れ線と面塗りつぶしの更新
             const ptsNominal = getPointsStr(nominalData, getYLeft);
-            safeGet('pathNominal').setAttribute('d', makePathD(ptsNominal));
-            safeGet('pathReal').setAttribute('d', makePathD(getPointsStr(realData, getYLeft)));
+            const pathNominal = safeGet('pathNominal');
+            const pathNominalArea = safeGet('pathNominalArea');
+            if (showNominal) {
+                pathNominal.setAttribute('d', makePathD(ptsNominal));
+                pathNominalArea.setAttribute('d', makeAreaD(ptsNominal, topBottomY));
+                pathNominal.style.display = 'block';
+                pathNominalArea.style.display = 'block';
+            } else {
+                pathNominal.style.display = 'none';
+                pathNominalArea.style.display = 'none';
+            }
 
-            // 各資産別の推移ラインを上段グラフに追加描画
-            safeGet('pathUsStockLine').setAttribute('d', makePathD(getPointsStr(usStockHistory, getYLeft)));
-            safeGet('pathJpStockLine').setAttribute('d', makePathD(getPointsStr(jpStockHistory, getYLeft)));
-            safeGet('pathIdxStockLine').setAttribute('d', makePathD(getPointsStr(idxStockHistory, getYLeft)));
-            safeGet('pathSatStockLine').setAttribute('d', makePathD(getPointsStr(satStockHistory, getYLeft)));
+            const ptsReal = getPointsStr(realData, getYLeft);
+            const pathReal = safeGet('pathReal');
+            const pathRealArea = safeGet('pathRealArea');
+            if (showReal) {
+                pathReal.setAttribute('d', makePathD(ptsReal));
+                pathRealArea.setAttribute('d', makeAreaD(ptsReal, topBottomY));
+                pathReal.style.display = 'block';
+                pathRealArea.style.display = 'block';
+            } else {
+                pathReal.style.display = 'none';
+                pathRealArea.style.display = 'none';
+            }
 
-            const dArea = `M ${getX(0)} ${h - pB} L ${ptsNominal.replace(/,/g, ' ')} L ${getX(simulationYears)} ${h - pB} Z`;
-            safeGet('pathAssetArea').setAttribute('d', dArea);
-            safeGet('pathAssetArea').setAttribute('fill', 'url(#assetGradient)');
+            const ptsUsStock = getPointsStr(usStockHistory, getYLeft);
+            const pathUsStockLine = safeGet('pathUsStockLine');
+            const pathUsStockArea = safeGet('pathUsStockArea');
+            if (showUsStock) {
+                pathUsStockLine.setAttribute('d', makePathD(ptsUsStock));
+                pathUsStockArea.setAttribute('d', makeAreaD(ptsUsStock, topBottomY));
+                pathUsStockLine.style.display = 'block';
+                pathUsStockArea.style.display = 'block';
+            } else {
+                pathUsStockLine.style.display = 'none';
+                pathUsStockArea.style.display = 'none';
+            }
+
+            // 🚨 ここを修正：エラーの原因だった引数の渡し漏れを解消 (topBottomY を追加)
+            const ptsJpStock = getPointsStr(jpStockHistory, getYLeft);
+            const pathJpStockLine = safeGet('pathJpStockLine');
+            const pathJpStockArea = safeGet('pathJpStockArea');
+            if (showJpStock) {
+                pathJpStockLine.setAttribute('d', makePathD(ptsJpStock));
+                pathJpStockArea.setAttribute('d', makeAreaD(ptsJpStock, topBottomY)); // 追加
+                pathJpStockLine.style.display = 'block';
+                pathJpStockArea.style.display = 'block';
+            } else {
+                pathJpStockLine.style.display = 'none';
+                pathJpStockArea.style.display = 'none';
+            }
+
+            // 🚨 ここも修正：エラーの原因だった引数の渡し漏れを解消 (topBottomY を追加)
+            const ptsRitStock = getPointsStr(ritStockHistory, getYLeft);
+            const pathRitStockLine = safeGet('pathRitStockLine');
+            const pathRitStockArea = safeGet('pathRitStockArea');
+            if (showRitStock) {
+                pathRitStockLine.setAttribute('d', makePathD(ptsRitStock));
+                pathRitStockArea.setAttribute('d', makeAreaD(ptsRitStock, topBottomY)); // 追加
+                pathRitStockLine.style.display = 'block';
+                pathRitStockArea.style.display = 'block';
+            } else {
+                pathRitStockLine.style.display = 'none';
+                pathRitStockArea.style.display = 'none';
+            }
+
+            const ptsIdxStock = getPointsStr(idxStockHistory, getYLeft);
+            const pathIdxStockLine = safeGet('pathIdxStockLine');
+            const pathIdxStockArea = safeGet('pathIdxStockArea');
+            if (showIdxStock) {
+                pathIdxStockLine.setAttribute('d', makePathD(ptsIdxStock));
+                pathIdxStockArea.setAttribute('d', makeAreaD(ptsIdxStock, topBottomY));
+                pathIdxStockLine.style.display = 'block';
+                pathIdxStockArea.style.display = 'block';
+            } else {
+                pathIdxStockLine.style.display = 'none';
+                pathIdxStockArea.style.display = 'none';
+            }
+
+            const ptsSatStock = getPointsStr(satStockHistory, getYLeft);
+            const pathSatStockLine = safeGet('pathSatStockLine');
+            const pathSatStockArea = safeGet('pathSatStockArea');
+            if (showSatStock) {
+                pathSatStockLine.setAttribute('d', makePathD(ptsSatStock));
+                pathSatStockArea.setAttribute('d', makeAreaD(ptsSatStock, topBottomY));
+                pathSatStockLine.style.display = 'block';
+                pathSatStockArea.style.display = 'block';
+            } else {
+                pathSatStockLine.style.display = 'none';
+                pathSatStockArea.style.display = 'none';
+            }
 
 
             // --- ② 中段：保有現金の推移 ---
+            const showCash = safeGet('chkCash').checked;
             const maxCash = Math.max(...cashData, 100000);
             const cashRoundBase = 100000; 
             const roundCashMultiplier = Math.ceil((maxCash * 1.15) / cashRoundBase);
@@ -1148,11 +1610,33 @@
                 cashBorderHtml += `<line x1="${x}" y1="${cashH - cashPB}" x2="${x}" y2="${cashH - cashPB + 4}" stroke="#cbd5e1" stroke-width="1.5" />`;
             }
             cashBorderLines.innerHTML = cashBorderHtml;
-            safeGet('pathCash').setAttribute('d', makePathD(getPointsStr(cashData, getYCash)));
+
+            const ptsCash = getPointsStr(cashData, getYCash);
+            const pathCash = safeGet('pathCash');
+            const pathCashArea = safeGet('pathCashArea');
+            const cashBottomY = cashPT + cashGH; 
+
+            if (showCash) {
+                pathCash.setAttribute('d', makePathD(ptsCash));
+                pathCashArea.setAttribute('d', makeAreaD(ptsCash, cashBottomY)); 
+                pathCash.style.display = 'block';
+                pathCashArea.style.display = 'block';
+            } else {
+                pathCash.style.display = 'none';
+                pathCashArea.style.display = 'none';
+            }
 
 
             // --- ③ 下段：年間分配金 ---
-            const maxDiv = Math.max(...usDivData, ...jpDivData, 10000);
+            const showUsDiv = safeGet('chkUsDiv').checked;
+            const showJpDiv = safeGet('chkJpDiv').checked;
+            const showRitDiv = safeGet('chkRitDiv').checked;
+            const showTotalDiv = safeGet('chkTotalDiv').checked;
+            const showReqWithdrawal = safeGet('chkReqWithdrawal').checked;
+            const showPension = safeGet('chkPension').checked;
+            const showWithdrawalHistory = safeGet('chkWithdrawalHistory').checked;
+
+            const maxDiv = Math.max(...usDivData, ...jpDivData, ...ritDivData, ...totalDivData, ...requiredWithdrawalData, ...pensionHistory, ...customWithdrawHistory, 10000);
             const divRoundBase = 10000; 
             const roundDivMultiplier = Math.ceil((maxDiv * 1.15) / divRoundBase);
             const maxDivRounded = roundDivMultiplier * divRoundBase;
@@ -1181,8 +1665,105 @@
             }
             divBorderLines.innerHTML = divBorderHtml;
 
-            safeGet('pathUsDiv').setAttribute('d', makePathD(getPointsStr(usDivData, getYRight)));
-            safeGet('pathJpDiv').setAttribute('d', makePathD(getPointsStr(jpDivData, getYRight)));
+            const divBottomY = divPT + divGH; 
+
+            // 1. 米国配当
+            const ptsUsDiv = getPointsStr(usDivData, getYRight);
+            const pathUsDiv = safeGet('pathUsDiv');
+            const pathUsDivArea = safeGet('pathUsDivArea');
+            if (showUsDiv) {
+                pathUsDiv.setAttribute('d', makePathD(ptsUsDiv));
+                pathUsDivArea.setAttribute('d', makeAreaD(ptsUsDiv, divBottomY)); 
+                pathUsDiv.style.display = 'block';
+                pathUsDivArea.style.display = 'block';
+            } else {
+                pathUsDiv.style.display = 'none';
+                pathUsDivArea.style.display = 'none';
+            }
+
+            // 2. 日本配当
+            const ptsJpDiv = getPointsStr(jpDivData, getYRight);
+            const pathJpDiv = safeGet('pathJpDiv');
+            const pathJpDivArea = safeGet('pathJpDivArea');
+            if (showJpDiv) {
+                pathJpDiv.setAttribute('d', makePathD(ptsJpDiv));
+                pathJpDivArea.setAttribute('d', makeAreaD(ptsJpDiv, divBottomY)); 
+                pathJpDiv.style.display = 'block';
+                pathJpDivArea.style.display = 'block';
+            } else {
+                pathJpDiv.style.display = 'none';
+                pathJpDivArea.style.display = 'none';
+            }
+
+            // 3. REIT分配金
+            const ptsRitDiv = getPointsStr(ritDivData, getYRight);
+            const pathRitDiv = safeGet('pathRitDiv');
+            const pathRitDivArea = safeGet('pathRitDivArea');
+            if (showRitDiv) {
+                pathRitDiv.setAttribute('d', makePathD(ptsRitDiv));
+                pathRitDivArea.setAttribute('d', makeAreaD(ptsRitDiv, divBottomY)); 
+                pathRitDiv.style.display = 'block';
+                pathRitDivArea.style.display = 'block';
+            } else {
+                pathRitDiv.style.display = 'none';
+                pathRitDivArea.style.display = 'none';
+            }
+
+            // 4. 配当合計
+            const ptsTotalDiv = getPointsStr(totalDivData, getYRight);
+            const pathTotalDiv = safeGet('pathTotalDiv');
+            const pathTotalDivArea = safeGet('pathTotalDivArea');
+            if (showTotalDiv) {
+                pathTotalDiv.setAttribute('d', makePathD(ptsTotalDiv));
+                pathTotalDivArea.setAttribute('d', makeAreaD(ptsTotalDiv, divBottomY)); 
+                pathTotalDiv.style.display = 'block';
+                pathTotalDivArea.style.display = 'block';
+            } else {
+                pathTotalDiv.style.display = 'none';
+                pathTotalDivArea.style.display = 'none';
+            }
+
+            // 5. 年金
+            const ptsPension = getPointsStr(pensionHistory, getYRight);
+            const pathPension = safeGet('pathPension');
+            const pathPensionArea = safeGet('pathPensionArea');
+            if (showPension) {
+                pathPension.setAttribute('d', makePathD(ptsPension));
+                pathPensionArea.setAttribute('d', makeAreaD(ptsPension, divBottomY)); 
+                pathPension.style.display = 'block';
+                pathPensionArea.style.display = 'block';
+            } else {
+                pathPension.style.display = 'none';
+                pathPensionArea.style.display = 'none';
+            }
+
+            // 6. 取り崩し
+            const ptsWithdrawalHistory = getPointsStr(customWithdrawHistory, getYRight);
+            const pathWithdrawalHistory = safeGet('pathWithdrawalHistory');
+            const pathWithdrawalHistoryArea = safeGet('pathWithdrawalHistoryArea');
+            if (showWithdrawalHistory) {
+                pathWithdrawalHistory.setAttribute('d', makePathD(ptsWithdrawalHistory));
+                pathWithdrawalHistoryArea.setAttribute('d', makeAreaD(ptsWithdrawalHistory, divBottomY)); 
+                pathWithdrawalHistory.style.display = 'block';
+                pathWithdrawalHistoryArea.style.display = 'block';
+            } else {
+                pathWithdrawalHistory.style.display = 'none';
+                pathWithdrawalHistoryArea.style.display = 'none';
+            }
+
+            // 7. 必要生活費
+            const ptsReqWithdrawal = getPointsStr(requiredWithdrawalData, getYRight);
+            const pathReqWithdrawal = safeGet('pathReqWithdrawal');
+            const pathReqWithdrawalArea = safeGet('pathReqWithdrawalArea');
+            if (showReqWithdrawal) {
+                pathReqWithdrawal.setAttribute('d', makePathD(ptsReqWithdrawal));
+                pathReqWithdrawalArea.setAttribute('d', makeAreaD(ptsReqWithdrawal, divBottomY)); 
+                pathReqWithdrawal.style.display = 'block';
+                pathReqWithdrawalArea.style.display = 'block';
+            } else {
+                pathReqWithdrawal.style.display = 'none';
+                pathReqWithdrawalArea.style.display = 'none';
+            }
 
             // 各オーバーレイ要素のサイズとホバー領域の個別バインド設定
             const overlayL = safeGet('chartOverlayLeft');
@@ -1194,6 +1775,7 @@
             overlayL._realData = realData;
             overlayL._usStockHistory = usStockHistory;
             overlayL._jpStockHistory = jpStockHistory;
+            overlayL._ritStockHistory = ritStockHistory;
             overlayL._idxStockHistory = idxStockHistory;
             overlayL._satStockHistory = satStockHistory;
             overlayL._getX = getX;
@@ -1217,46 +1799,22 @@
             overlayR.setAttribute('height', divGH);
             overlayR._usDivData = usDivData;
             overlayR._jpDivData = jpDivData;
+            overlayR._ritDivData = ritDivData;
+            overlayR._totalDivData = totalDivData;
+            overlayR._requiredWithdrawalData = requiredWithdrawalData;
+            overlayR._pensionHistory = pensionHistory;
+            overlayR._customWithdrawHistory = customWithdrawHistory;
             overlayR._getX = getX;
             overlayR._getYRight = getYRight;
             overlayR._simulationYears = simulationYears;
-        }
-
-        function updateNisaProgress(growthUsed, tsumitateUsed) {
-            const totalUsed = growthUsed + tsumitateUsed;
-            const usagePercent = (totalUsed / 18000000) * 100;
-            const remaining = Math.max(0, 18000000 - totalUsed);
-
-            if (values.nisaProgressText) {
-                values.nisaProgressText.textContent = `現在：約 ${(totalUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円（利用率 ${usagePercent.toFixed(1)}%）/ 生涯残枠：約 ${(remaining / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円`;
-            }
-            
-            // 成長投資枠・つみたて投資枠の利用実績表示の同期更新
-            if (values.txtNisaGrowthUsed) {
-                values.txtNisaGrowthUsed.textContent = `${(growthUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円 (上限1,200万)`;
-            }
-            if (values.txtNisaTsumitateUsed) {
-                values.txtNisaTsumitateUsed.textContent = `${(tsumitateUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})} 万円`;
-            }
-
-            const growthPercent = (growthUsed / 18000000) * 100;
-            const tsumitatePercent = (tsumitateUsed / 18000000) * 100;
-            
-            const nisaGrowthBar = document.getElementById('nisaGrowthBar');
-            const nisaTsumitateBar = document.getElementById('nisaTsumitateBar');
-            const nisaRemainingBar = document.getElementById('nisaRemainingBar');
-
-            if (nisaGrowthBar) nisaGrowthBar.style.width = `${growthPercent}%`;
-            if (nisaTsumitateBar) nisaTsumitateBar.style.width = `${tsumitatePercent}%`;
-            if (nisaRemainingBar) nisaRemainingBar.style.width = `${100 - (growthPercent + tsumitatePercent)}%`;
         }
 
         function updateAll() {
             try {
                 const inputsList = {
                     initUsStock: safeGet('initUsStock'), initJpStock: safeGet('initJpStock'),
-                    initIdxStock: safeGet('initIdxStock'), initSatStock: safeGet('initSatStock'),
-                    initCash: safeGet('initCash'), 
+                    initRitStock: safeGet('initRitStock'), initIdxStock: safeGet('initIdxStock'),
+                    initSatStock: safeGet('initSatStock'), initCash: safeGet('initCash'), 
                     initNisaGrowth: safeGet('initNisaGrowth'), initNisaTsumitate: safeGet('initNisaTsumitate'),
                     planGrowthAmount: safeGet('planGrowthAmount'), planGrowthTiming: safeGet('planGrowthTiming'),
                     planGrowthTarget: safeGet('planGrowthTarget'),
@@ -1267,9 +1825,14 @@
                 const slidersList = {
                     usYield: safeGet('usYield'), usGrowth: safeGet('usGrowth'),
                     jpYield: safeGet('jpYield'), jpGrowth: safeGet('jpGrowth'),
-                    annualReturn: safeGet('annualReturn'), annualWithdrawal: safeGet('annualWithdrawal'),
+                    ritYield: safeGet('ritYield'), ritGrowth: safeGet('ritGrowth'),
+                    coreReturn: safeGet('coreReturn'), satReturn: safeGet('satReturn'),
+                    annualReturn: safeGet('coreReturn'), 
+                    annualWithdrawal: safeGet('annualWithdrawal'),
                     inflationRate: safeGet('inflationRate'), simulationHorizon: safeGet('simulationHorizon'),
                     workDuration: safeGet('workDuration'), workIncome: safeGet('workIncome'),
+                    pensionStartYear: safeGet('pensionStartYear'), pensionAmount: safeGet('pensionAmount'),
+                    pensionGrowth: safeGet('pensionGrowth'),
                     customWithdrawStartYear: safeGet('customWithdrawStartYear'), customWithdrawRate: safeGet('customWithdrawRate')
                 };
 
@@ -1291,17 +1854,25 @@
                 if (values.usGrowthVal) values.usGrowthVal.textContent = `${parseFloat(slidersList.usGrowth.value).toFixed(1)} %`;
                 if (values.jpYieldVal) values.jpYieldVal.textContent = `${parseFloat(slidersList.jpYield.value).toFixed(1)} %`;
                 if (values.jpGrowthVal) values.jpGrowthVal.textContent = `${parseFloat(slidersList.jpGrowth.value).toFixed(1)} %`;
+                if (values.ritYieldVal) values.ritYieldVal.textContent = `${parseFloat(slidersList.ritYield.value).toFixed(1)} %`;
+                if (values.ritGrowthVal) values.ritGrowthVal.textContent = `${parseFloat(slidersList.ritGrowth.value).toFixed(1)} %`;
                 
-                if (values.annualReturnVal) values.annualReturnVal.textContent = `${parseFloat(slidersList.annualReturn.value).toFixed(1)} %`;
+                if (values.coreReturnVal) values.coreReturnVal.textContent = `${parseFloat(slidersList.coreReturn.value).toFixed(1)} %`;
+                if (values.satReturnVal) values.satReturnVal.textContent = `${parseFloat(slidersList.satReturn.value).toFixed(1)} %`;
                 if (values.annualWithdrawalVal) values.annualWithdrawalVal.textContent = formatYen(parseFloat(slidersList.annualWithdrawal.value));
                 if (values.inflationRateVal) values.inflationRateVal.textContent = `${parseFloat(slidersList.inflationRate.value).toFixed(1)} %`;
                 if (values.simulationHorizonVal) values.simulationHorizonVal.textContent = `${slidersList.simulationHorizon.value} 年間`;
                 
                 if (values.workDurationVal) values.workDurationVal.textContent = `${slidersList.workDuration.value} 年`;
                 if (values.workIncomeVal) values.workIncomeVal.textContent = `${slidersList.workIncome.value} 万円`;
+
+                if (values.pensionStartYearVal) values.pensionStartYearVal.textContent = `${slidersList.pensionStartYear.value} 年目から`;
+                if (values.pensionAmountVal) values.pensionAmountVal.textContent = `${slidersList.pensionAmount.value} 万円`;
+                if (values.pensionGrowthVal) values.pensionGrowthVal.textContent = `${parseFloat(slidersList.pensionGrowth.value).toFixed(1)} %`;
+                
                 if (values.customWithdrawStartYearVal) values.customWithdrawStartYearVal.textContent = `${slidersList.customWithdrawStartYear.value} 年目から`;
                 
-                // 通常投資プランの実行期間テキスト同期
+                // 特定口座積立の実行期間テキスト同期
                 safeGet('taxDurationVal').textContent = `${safeGet('taxDuration').value} 年間`;
 
                 const res = runSimulation(inputsList, slidersList);
@@ -1309,6 +1880,7 @@
                 // 初期現金も含めた初期総資産合計
                 const initialSum = (parseFloat(inputsList.initUsStock.value)||0)
                                  + (parseFloat(inputsList.initJpStock.value)||0)
+                                 + (parseFloat(inputsList.initRitStock.value)||0)
                                  + (parseFloat(inputsList.initIdxStock.value)||0)
                                  + (parseFloat(inputsList.initSatStock.value)||0)
                                  + (parseFloat(inputsList.initCash.value)||0);
@@ -1330,15 +1902,26 @@
                     }
                 }
 
-                // 🎯 2. 年間配当手取額（ピーク時）の算出
+                // 🎯 2. 年間配当手取額（ピーク時）の算出 (米国＋日本＋REIT)
                 let peakDiv = 0;
                 for (let y = 0; y <= res.simulationYears; y++) {
-                    const divSum = res.usDivData[y] + res.jpDivData[y];
+                    const divSum = res.usDivData[y] + res.jpDivData[y] + res.ritDivData[y];
                     if (divSum > peakDiv) peakDiv = divSum;
                 }
                 if (values.retirementDividend) values.retirementDividend.textContent = formatYen(peakDiv);
 
-                // 🎯 3. 想定資産寿命の算出
+                // 🎯 3. 完全配当＆年金インカム達成年の同期
+                if (values.perfectDividendYearVal) {
+                    if (res.firstPerfectDividendYear !== -1) {
+                        values.perfectDividendYearVal.textContent = `${res.firstPerfectDividendYear}年目`;
+                        values.perfectDividendYearVal.className = "text-xs sm:text-sm font-extrabold text-emerald-400 leading-tight block";
+                    } else {
+                        values.perfectDividendYearVal.textContent = "未達成";
+                        values.perfectDividendYearVal.className = "text-xs sm:text-sm font-extrabold text-slate-400 leading-tight block";
+                    }
+                }
+
+                // 🎯 4. 想定資産寿命の算出
                 let depletionYear = -1;
                 for (let y = 0; y <= res.simulationYears; y++) {
                     if (res.nominalData[y] <= 0) {
@@ -1349,14 +1932,14 @@
                 if (values.assetLongevityVal) {
                     if (depletionYear === -1) {
                         values.assetLongevityVal.textContent = `${res.simulationYears}年以上持続`;
-                        values.assetLongevityVal.className = "text-sm sm:text-base font-extrabold text-emerald-300 leading-tight";
+                        values.assetLongevityVal.className = "text-xs sm:text-sm font-extrabold text-emerald-300 leading-tight block";
                     } else {
                         values.assetLongevityVal.textContent = `${depletionYear}年目枯渇`;
-                        values.assetLongevityVal.className = "text-sm sm:text-base font-extrabold text-rose-400 leading-tight";
+                        values.assetLongevityVal.className = "text-xs sm:text-sm font-extrabold text-rose-400 leading-tight block";
                     }
                 }
 
-                // 🎯 4. 額面総資産 & 実質資産 (ラベルと金額の同期)
+                // 🎯 5. 額面総資産 & 実質資産 (ラベルと金額の同期)
                 if (values.summaryTargetYearLabel) values.summaryTargetYearLabel.textContent = `${res.simulationYears}年後 額面総資産`;
                 if (values.summaryTargetYearRealLabel) values.summaryTargetYearRealLabel.textContent = `${res.simulationYears}年後 実質資産`;
 
@@ -1380,7 +1963,7 @@
                     const nisaText = `<div class="text-[10px] text-slate-700 font-medium">成長: ${(gUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})}万 / 積立: ${(tUsed / 10000).toLocaleString(undefined, {maximumFractionDigits: 0})}万</div>` + 
                                      `<div class="text-[9px] text-indigo-600 font-bold">${remaining <= 0 ? '🎉 NISA満額' : `残: ${(remaining/10000).toLocaleString(undefined, {maximumFractionDigits: 0})}万`}</div>`;
 
-                    const divSum = res.usDivData[y] + res.jpDivData[y];
+                    const divSum = res.usDivData[y] + res.jpDivData[y] + res.ritDivData[y];
                     const deficit = res.finalDeficitData[y];
 
                     // 現金取崩判定：前年より現金が減っているかをチェック
@@ -1422,12 +2005,15 @@
                         <td class="p-3 text-right ${cashHighlightClass}">${formatYen(res.cashData[y])}${cashIndicator}</td>
                         <td class="p-3 text-right text-emerald-600 font-medium">${formatYen(res.usStockHistory[y])}</td>
                         <td class="p-3 text-right text-teal-600 font-medium">${formatYen(res.jpStockHistory[y])}</td>
+                        <td class="p-3 text-right text-amber-600 font-medium">${formatYen(res.ritStockHistory[y])}</td>
                         <td class="p-3 text-right text-purple-600 font-medium">${formatYen(res.idxStockHistory[y])}</td>
                         <td class="p-3 text-right text-pink-600 font-medium">${formatYen(res.satStockHistory[y])}</td>
                         
                         <td class="p-3 text-right text-indigo-900 font-bold bg-indigo-50/40">${formatYen(res.requiredWithdrawalData[y])}</td>
                         <td class="p-3 text-right text-emerald-600 font-medium">${formatYen(res.usDivData[y])}</td>
                         <td class="p-3 text-right text-teal-600 font-medium">${formatYen(res.jpDivData[y])}</td>
+                        <td class="p-3 text-right text-amber-600 font-medium">${formatYen(res.ritDivData[y])}</td>
+                        <td class="p-3 text-right text-blue-700 font-bold bg-blue-50/30">${formatYen(res.pensionHistory[y])}</td>
                         <td class="p-3 text-right text-emerald-800 font-bold bg-emerald-50/30">${formatYen(divSum)}</td>
                         <td class="p-3 text-right text-orange-600 font-bold">${y === 0 ? '-' : formatYen(res.customWithdrawHistory[y])}</td>
                         <td class="p-3 text-right text-rose-600 font-semibold">${y === 0 ? '-' : formatYen(res.realWithdrawalData[y])}</td>
@@ -1438,13 +2024,78 @@
                     tbody.appendChild(tr);
                 }
 
-                drawSvgChart(res.nominalData, res.realData, res.usDivData, res.jpDivData, res.cashData, res.simulationYears, res.duration, res.usStockHistory, res.jpStockHistory, res.idxStockHistory, res.satStockHistory);
+                drawSvgChart(
+                    res.nominalData, 
+                    res.realData, 
+                    res.usDivData, 
+                    res.jpDivData, 
+                    res.ritDivData, 
+                    res.totalDivData, 
+                    res.requiredWithdrawalData, 
+                    res.cashData, 
+                    res.pensionHistory, 
+                    res.customWithdrawHistory, 
+                    res.simulationYears, 
+                    res.duration, 
+                    res.usStockHistory, 
+                    res.jpStockHistory, 
+                    res.ritStockHistory, 
+                    res.idxStockHistory, 
+                    res.satStockHistory
+                );
 
-                document.getElementById('errorConsole').classList.add('hidden');
+                document.getElementById('errorConsole').className = 'hidden';
 
             } catch (err) {
                 showErrorToUser(err.stack || err.message);
             }
+        }
+
+        // 🔔 カスタムトースト表示用ヘルパー
+        function showToast(message, icon = '💡') {
+            const toast = document.getElementById('customToast');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+            if (toast && msgEl && iconEl) {
+                iconEl.textContent = icon;
+                msgEl.textContent = message;
+                toast.classList.remove('translate-y-10', 'opacity-0', 'pointer-events-none');
+                toast.classList.add('translate-y-0', 'opacity-100');
+                
+                setTimeout(() => {
+                    toast.classList.remove('translate-y-0', 'opacity-100');
+                    toast.classList.add('translate-y-10', 'opacity-0', 'pointer-events-none');
+                }, 3000);
+            }
+        }
+
+        // 🔔 カスタム確認ダイアログ表示用ヘルパー
+        function askResetConfirmation() {
+            const modal = document.getElementById('customConfirmModal');
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function hideResetConfirmation() {
+            const modal = document.getElementById('customConfirmModal');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // 🚨 DOM要素へデフォルトパラメータを一律投入するヘルパー
+        function applyConfigToDOM(config) {
+            Object.keys(config).forEach(k => {
+                const el = document.getElementById(k);
+                if (el) {
+                    if (el.type === 'checkbox') {
+                        el.checked = config[k];
+                    } else {
+                        el.value = config[k];
+                    }
+                }
+            });
         }
 
         // LocalStorageへのパラメータ簡易保存・読み込み
@@ -1452,21 +2103,22 @@
             try {
                 const params = { autoWithdraw: document.getElementById('autoWithdraw').checked };
                 const keys = [
-                    'initUsStock', 'initJpStock', 'initIdxStock', 'initSatStock', 'initCash',
+                    'initUsStock', 'initJpStock', 'initRitStock', 'initIdxStock', 'initSatStock', 'initCash',
                     'initNisaGrowth', 'initNisaTsumitate', 'planGrowthAmount', 'planTsumitateAmount',
                     'planGrowthTiming', 'planTsumitateTiming', 'planGrowthTarget', 'planTsumitateTarget',
-                    'usYield', 'usGrowth', 'jpYield', 'jpGrowth', 
-                    'annualReturn', 'annualWithdrawal', 'inflationRate', 'simulationHorizon',
-                    'workDuration', 'workIncome', 'customWithdrawStartYear', 'customWithdrawRate',
-                    'taxUsMonthly', 'taxJpMonthly', 'taxIdxMonthly', 'taxSatMonthly',
-                    'taxUsSpot', 'taxJpSpot', 'taxIdxSpot', 'taxSatSpot', 'taxDuration'
+                    'usYield', 'usGrowth', 'jpYield', 'jpGrowth', 'ritYield', 'ritGrowth',
+                    'coreReturn', 'satReturn', 'annualWithdrawal', 'inflationRate', 'simulationHorizon',
+                    'workDuration', 'workIncome', 'pensionStartYear', 'pensionAmount', 'pensionGrowth',
+                    'customWithdrawStartYear', 'customWithdrawRate',
+                    'taxUsMonthly', 'taxJpMonthly', 'taxRitMonthly', 'taxIdxMonthly', 'taxSatMonthly',
+                    'taxUsSpot', 'taxJpSpot', 'taxRitSpot', 'taxIdxSpot', 'taxSatSpot', 'taxDuration'
                 ];
                 keys.forEach(k => {
                     const el = document.getElementById(k);
                     if (el) params[k] = el.value;
                 });
                 localStorage.setItem('fire_sim_saved_params', JSON.stringify(params));
-                alert('💾 パラメータ設定をブラウザに保存しました！次回起動時も自動的に復元されます。');
+                showToast('パラメータ設定をブラウザに保存しました！次回起動時も自動的に復元されます。', '💾');
             } catch (err) {
                 console.error("保存中にエラーが発生しました:", err);
             }
@@ -1475,41 +2127,43 @@
         function loadParamsFromLocal() {
             try {
                 const raw = localStorage.getItem('fire_sim_saved_params');
-                if (!raw) return;
-                const params = JSON.parse(raw);
-                Object.keys(params).forEach(k => {
-                    if (k === 'autoWithdraw') {
-                        document.getElementById('autoWithdraw').checked = params[k];
-                        return;
-                    }
-                    const el = document.getElementById(k);
-                    if (el) el.value = params[k];
-                });
+                if (raw) {
+                    const params = JSON.parse(raw);
+                    const merged = Object.assign({}, SYSTEM_DEFAULTS, params);
+                    applyConfigToDOM(merged);
+                } else {
+                    applyConfigToDOM(SYSTEM_DEFAULTS);
+                }
             } catch (err) {
                 console.error("読み込み中にエラーが発生しました:", err);
+                applyConfigToDOM(SYSTEM_DEFAULTS);
             }
         }
 
         function resetParams() {
-            if(confirm('初期値状態に戻しますか？（保存した設定もクリアされます）')) {
-                localStorage.removeItem('fire_sim_saved_params');
-                window.location.reload();
-            }
+            localStorage.removeItem('fire_sim_saved_params');
+            applyConfigToDOM(SYSTEM_DEFAULTS);
+            updateAll();
+            hideResetConfirmation();
+            showToast('シミュレーターの設定をシステムの標準値にリセットしました！', '🔄');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
             loadParamsFromLocal();
 
             const targets = [
-                'initUsStock', 'initJpStock', 'initIdxStock', 'initSatStock', 'initCash',
+                'initUsStock', 'initJpStock', 'initRitStock', 'initIdxStock', 'initSatStock', 'initCash',
                 'initNisaGrowth', 'initNisaTsumitate', 
                 'planGrowthAmount', 'planGrowthTiming', 'planGrowthTarget',
                 'planTsumitateAmount', 'planTsumitateTiming', 'planTsumitateTarget',
-                'usYield', 'usGrowth', 'jpYield', 'jpGrowth', 
-                'annualReturn', 'annualWithdrawal', 'inflationRate', 'simulationHorizon',
-                'workDuration', 'workIncome', 'customWithdrawStartYear', 'customWithdrawRate', 'autoWithdraw',
-                'taxUsMonthly', 'taxJpMonthly', 'taxIdxMonthly', 'taxSatMonthly',
-                'taxUsSpot', 'taxJpSpot', 'taxIdxSpot', 'taxSatSpot', 'taxDuration'
+                'usYield', 'usGrowth', 'jpYield', 'jpGrowth', 'ritYield', 'ritGrowth',
+                'coreReturn', 'satReturn', 'annualWithdrawal', 'inflationRate', 'simulationHorizon',
+                'workDuration', 'workIncome', 'pensionStartYear', 'pensionAmount', 'pensionGrowth',
+                'customWithdrawStartYear', 'customWithdrawRate', 'autoWithdraw',
+                'taxUsMonthly', 'taxJpMonthly', 'taxRitMonthly', 'taxIdxMonthly', 'taxSatMonthly',
+                'taxUsSpot', 'taxJpSpot', 'taxRitSpot', 'taxIdxSpot', 'taxSatSpot', 'taxDuration',
+                'chkNominal', 'chkReal', 'chkUsStock', 'chkJpStock', 'chkRitStock', 'chkIdxStock', 'chkSatStock',
+                'chkCash', 'chkUsDiv', 'chkJpDiv', 'chkRitDiv', 'chkTotalDiv', 'chkReqWithdrawal', 'chkPension', 'chkWithdrawalHistory'
             ];
             targets.forEach(id => {
                 const el = document.getElementById(id);
@@ -1520,9 +2174,11 @@
             });
 
             safeGet('btnSave').addEventListener('click', saveParamsToLocal);
-            safeGet('btnReset').addEventListener('click', resetParams);
+            safeGet('btnReset').addEventListener('click', askResetConfirmation);
 
-            // 🎯 各グラフ専用のホバーツールチップ動作制御のバインディング
+            safeGet('btnConfirmCancel').addEventListener('click', hideResetConfirmation);
+            safeGet('btnConfirmOk').addEventListener('click', resetParams);
+
             const width = 800;
             const pL = 70, pR = 70;
             const gW = width - pL - pR;
@@ -1535,6 +2191,7 @@
             
             const dotUsStock = safeGet('tooltipDotUsStock');
             const dotJpStock = safeGet('tooltipDotJpStock');
+            const dotRitStock = safeGet('tooltipDotRitStock');
             const dotIdxStock = safeGet('tooltipDotIdxStock');
             const dotSatStock = safeGet('tooltipDotSatStock');
 
@@ -1554,17 +2211,32 @@
                 
                 const cyUsStock = overlayL._getYLeft(overlayL._usStockHistory[year]);
                 const cyJpStock = overlayL._getYLeft(overlayL._jpStockHistory[year]);
+                const cyRitStock = overlayL._getYLeft(overlayL._ritStockHistory[year]);
                 const cyIdxStock = overlayL._getYLeft(overlayL._idxStockHistory[year]);
                 const cySatStock = overlayL._getYLeft(overlayL._satStockHistory[year]);
 
                 vLineL.setAttribute('x1', cx); vLineL.setAttribute('x2', cx); vLineL.style.display = 'block';
-                dotNominal.setAttribute('cx', cx); dotNominal.setAttribute('cy', cyNominal); dotNominal.style.display = 'block';
-                dotReal.setAttribute('cx', cx); dotReal.setAttribute('cy', cyReal); dotReal.style.display = 'block';
                 
-                dotUsStock.setAttribute('cx', cx); dotUsStock.setAttribute('cy', cyUsStock); dotUsStock.style.display = 'block';
-                dotJpStock.setAttribute('cx', cx); dotJpStock.setAttribute('cy', cyJpStock); dotJpStock.style.display = 'block';
-                dotIdxStock.setAttribute('cx', cx); dotIdxStock.setAttribute('cy', cyIdxStock); dotIdxStock.style.display = 'block';
-                dotSatStock.setAttribute('cx', cx); dotSatStock.setAttribute('cy', cySatStock); dotSatStock.style.display = 'block';
+                dotNominal.setAttribute('cx', cx); dotNominal.setAttribute('cy', cyNominal);
+                dotNominal.style.display = safeGet('chkNominal').checked ? 'block' : 'none';
+                
+                dotReal.setAttribute('cx', cx); dotReal.setAttribute('cy', cyReal);
+                dotReal.style.display = safeGet('chkReal').checked ? 'block' : 'none';
+                
+                dotUsStock.setAttribute('cx', cx); dotUsStock.setAttribute('cy', cyUsStock);
+                dotUsStock.style.display = safeGet('chkUsStock').checked ? 'block' : 'none';
+                
+                dotJpStock.setAttribute('cx', cx); dotJpStock.setAttribute('cy', cyJpStock);
+                dotJpStock.style.display = safeGet('chkJpStock').checked ? 'block' : 'none';
+
+                dotRitStock.setAttribute('cx', cx); dotRitStock.setAttribute('cy', cyRitStock);
+                dotRitStock.style.display = safeGet('chkRitStock').checked ? 'block' : 'none';
+                
+                dotIdxStock.setAttribute('cx', cx); dotIdxStock.setAttribute('cy', cyIdxStock);
+                dotIdxStock.style.display = safeGet('chkIdxStock').checked ? 'block' : 'none';
+                
+                dotSatStock.setAttribute('cx', cx); dotSatStock.setAttribute('cy', cySatStock);
+                dotSatStock.style.display = safeGet('chkSatStock').checked ? 'block' : 'none';
 
                 let boxX = cx + 15; if (boxX + 200 > width) boxX = cx - 215;
                 tooltipBoxL.setAttribute('transform', `translate(${boxX}, 30)`);
@@ -1575,13 +2247,14 @@
                 safeGet('tooltipRealText').textContent = `実質価値 (購買力): ${formatYen(overlayL._realData[year])}`;
                 safeGet('tooltipUsStockText').textContent = `🇺🇸米国高配当株: ${formatYen(overlayL._usStockHistory[year])}`;
                 safeGet('tooltipJpStockText').textContent = `🇯🇵日本高配当株: ${formatYen(overlayL._jpStockHistory[year])}`;
-                safeGet('tooltipIdxStockText').textContent = `📈インデックス: ${formatYen(overlayL._idxStockHistory[year])}`;
+                safeGet('tooltipRitStockText').textContent = `🏢REITアセット: ${formatYen(overlayL._ritStockHistory[year])}`;
+                safeGet('tooltipIdxStockText').textContent = `📈コア資産: ${formatYen(overlayL._idxStockHistory[year])}`;
                 safeGet('tooltipSatStockText').textContent = `🚀サテライト: ${formatYen(overlayL._satStockHistory[year])}`;
             });
 
             overlayL.addEventListener('mouseleave', function() {
                 vLineL.style.display = 'none'; dotNominal.style.display = 'none'; dotReal.style.display = 'none'; 
-                dotUsStock.style.display = 'none'; dotJpStock.style.display = 'none'; dotIdxStock.style.display = 'none'; dotSatStock.style.display = 'none';
+                dotUsStock.style.display = 'none'; dotJpStock.style.display = 'none'; dotRitStock.style.display = 'none'; dotIdxStock.style.display = 'none'; dotSatStock.style.display = 'none';
                 tooltipBoxL.style.display = 'none';
             });
 
@@ -1603,7 +2276,9 @@
                 const cyCash = overlayC._getYCash(overlayC._cashData[year]);
 
                 vLineC.setAttribute('x1', cx); vLineC.setAttribute('x2', cx); vLineC.style.display = 'block';
-                dotCash.setAttribute('cx', cx); dotCash.setAttribute('cy', cyCash); dotCash.style.display = 'block';
+                
+                dotCash.setAttribute('cx', cx); dotCash.setAttribute('cy', cyCash);
+                dotCash.style.display = safeGet('chkCash').checked ? 'block' : 'none';
 
                 let boxX = cx + 15; if (boxX + 185 > width) boxX = cx - 200;
                 tooltipBoxM.setAttribute('transform', `translate(${boxX}, 20)`);
@@ -1622,6 +2297,11 @@
             const vLineR = safeGet('tooltipVerticalLineRight');
             const dotUs = safeGet('tooltipDotUs');
             const dotJp = safeGet('tooltipDotJp');
+            const dotRit = safeGet('tooltipDotRit');
+            const dotTotalDiv = safeGet('tooltipDotTotalDiv');
+            const dotPension = safeGet('tooltipDotPension');
+            const dotWithdrawalHistory = safeGet('tooltipDotWithdrawalHistory');
+            const dotReqWithdrawal = safeGet('tooltipDotReqWithdrawal');
             const tooltipBoxR = safeGet('tooltipBoxRight');
             const txtYearR = safeGet('tooltipYearTextRight');
 
@@ -1635,22 +2315,53 @@
                 const cx = overlayR._getX(year);
                 const cyUs = overlayR._getYRight(overlayR._usDivData[year]);
                 const cyJp = overlayR._getYRight(overlayR._jpDivData[year]);
+                const cyRit = overlayR._getYRight(overlayR._ritDivData[year]);
+                const cyTotal = overlayR._getYRight(overlayR._totalDivData[year]);
+                const cyPension = overlayR._getYRight(overlayR._pensionHistory[year]);
+                const cyWithdrawalHistory = overlayR._getYRight(overlayR._customWithdrawHistory[year]);
+                const cyReq = overlayR._getYRight(overlayR._requiredWithdrawalData[year]);
 
                 vLineR.setAttribute('x1', cx); vLineR.setAttribute('x2', cx); vLineR.style.display = 'block';
-                dotUs.setAttribute('cx', cx); dotUs.setAttribute('cy', cyUs); dotUs.style.display = 'block';
-                dotJp.setAttribute('cx', cx); dotJp.setAttribute('cy', cyJp); dotJp.style.display = 'block';
+                
+                dotUs.setAttribute('cx', cx); dotUs.setAttribute('cy', cyUs);
+                dotUs.style.display = safeGet('chkUsDiv').checked ? 'block' : 'none';
+                
+                dotJp.setAttribute('cx', cx); dotJp.setAttribute('cy', cyJp);
+                dotJp.style.display = safeGet('chkJpDiv').checked ? 'block' : 'none';
 
-                let boxX = cx + 15; if (boxX + 185 > width) boxX = cx - 200;
+                dotRit.setAttribute('cx', cx); dotRit.setAttribute('cy', cyRit);
+                dotRit.style.display = safeGet('chkRitDiv').checked ? 'block' : 'none';
+
+                dotTotalDiv.setAttribute('cx', cx); dotTotalDiv.setAttribute('cy', cyTotal);
+                dotTotalDiv.style.display = safeGet('chkTotalDiv').checked ? 'block' : 'none';
+
+                dotPension.setAttribute('cx', cx); dotPension.setAttribute('cy', cyPension);
+                dotPension.style.display = safeGet('chkPension').checked ? 'block' : 'none';
+
+                dotWithdrawalHistory.setAttribute('cx', cx); dotWithdrawalHistory.setAttribute('cy', cyWithdrawalHistory);
+                dotWithdrawalHistory.style.display = safeGet('chkWithdrawalHistory').checked ? 'block' : 'none';
+
+                dotReqWithdrawal.setAttribute('cx', cx); dotReqWithdrawal.setAttribute('cy', cyReq);
+                dotReqWithdrawal.style.display = safeGet('chkReqWithdrawal').checked ? 'block' : 'none';
+
+                let boxX = cx + 15; if (boxX + 200 > width) boxX = cx - 215;
                 tooltipBoxR.setAttribute('transform', `translate(${boxX}, 20)`);
                 tooltipBoxR.style.display = 'block';
 
                 txtYearR.textContent = year === 0 ? "現在 (開始)" : `経過 ${year} 年目`;
                 safeGet('tooltipUsText').textContent = `🇺🇸米国配当 (年額): ${formatYen(overlayR._usDivData[year])}`;
                 safeGet('tooltipJpText').textContent = `🇯🇵日本配当 (年額): ${formatYen(overlayR._jpDivData[year])}`;
+                safeGet('tooltipRitText').textContent = `🏢REIT分配金 (年額): ${formatYen(overlayR._ritDivData[year])}`;
+                safeGet('tooltipTotalDivText').textContent = `配当手取合計: ${formatYen(overlayR._totalDivData[year])}`;
+                safeGet('tooltipPensionText').textContent = `👵年金受給額: ${formatYen(overlayR._pensionHistory[year])}`;
+                safeGet('tooltipWithdrawalHistoryText').textContent = `定率取り崩し額: ${formatYen(overlayR._customWithdrawHistory[year])}`;
+                safeGet('tooltipReqWithdrawalText').textContent = `必要生活費: ${formatYen(overlayR._requiredWithdrawalData[year])}`;
             });
 
             overlayR.addEventListener('mouseleave', function() {
-                vLineR.style.display = 'none'; dotUs.style.display = 'none'; dotJp.style.display = 'none'; tooltipBoxR.style.display = 'none';
+                vLineR.style.display = 'none'; dotUs.style.display = 'none'; dotJp.style.display = 'none'; dotRit.style.display = 'none';
+                dotTotalDiv.style.display = 'none'; dotPension.style.display = 'none'; dotWithdrawalHistory.style.display = 'none'; dotReqWithdrawal.style.display = 'none';
+                tooltipBoxR.style.display = 'none';
             });
 
             updateAll();
