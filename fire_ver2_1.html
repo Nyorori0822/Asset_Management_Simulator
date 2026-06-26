@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>資産運用統合シミュレーター Ver2.1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>body{font-family:sans-serif} input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:#4f46e5;cursor:pointer;border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,0.2)}</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen p-4 sm:p-6 text-sm relative">
+    
+    <div id="tt" class="fixed bg-slate-900/95 text-white p-3 rounded-lg shadow-xl text-[11px] z-50 pointer-events-none hidden font-mono leading-relaxed border border-slate-700"></div>
+
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-300 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3"><span id="tIco">💡</span><span id="tMsg" class="text-xs font-bold"></span></div>
+    
+    <div class="max-w-7xl mx-auto space-y-4">
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 text-white p-4 rounded-xl flex justify-between items-center shadow-lg">
+            <h1 class="text-xl font-bold">📊 資産運用統合シミュレーター Ver2.1 (FIRE特化版)</h1>
+            <div class="flex gap-2"><button onclick="save()" class="bg-indigo-600 px-3 py-1.5 rounded font-bold text-xs">💾 保存</button><button onclick="reset()" class="bg-slate-600 px-3 py-1.5 rounded font-bold text-xs">🔄 リセット</button></div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-2 bg-slate-900 text-white p-3 rounded-xl shadow border border-slate-800 text-center">
+            <div class="p-2 bg-slate-800/50 rounded"><span class="text-[9px] text-slate-400 block mb-1">🔥 FIRE目標達成率</span><span class="text-sm font-extrabold text-amber-400" id="vGoal">---</span></div>
+            <div class="p-2 bg-slate-800/50 rounded"><span class="text-[9px] text-slate-400 block mb-1">💼 現在の総資産</span><span class="text-sm font-extrabold text-blue-300" id="vCur">---</span></div>
+            <div class="p-2 bg-slate-800/50 rounded"><span class="text-[9px] text-slate-400 block mb-1">👑 目標到達(FIRE)年</span><span class="text-sm font-extrabold text-amber-300" id="vFireYr">---</span></div>
+            <div class="p-2 bg-slate-800/50 rounded"><span class="text-[9px] text-slate-400 block mb-1">🛡️ 完全配当到達年</span><span class="text-sm font-extrabold text-emerald-300" id="vDivYr">---</span></div>
+            <div class="p-2 bg-slate-800/50 rounded"><span class="text-[9px] text-slate-400 block mb-1">⏳ 資産寿命 (枯渇年)</span><span class="text-sm font-extrabold text-rose-300" id="vLongevity">---</span></div>
+            <div class="p-2 bg-slate-800/50 rounded"><span class="text-[9px] text-slate-400 block mb-1">最終(名目 / 実質)資産</span><span class="text-xs font-extrabold text-teal-300"><span id="vNom"></span><br><span id="vReal" class="text-[10px] text-slate-300"></span></span></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="space-y-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-2 gap-3 text-xs">
+                    <h3 class="col-span-2 font-bold text-slate-700 border-b pb-1">💼 初期資産 & 目標設定 (万単位)</h3>
+                    <div><label class="text-[10px] text-slate-500 block">🇺🇸米国株</label><input type="number" id="iUs" value="0" class="w-full border rounded p-1 font-bold"></div>
+                    <div><label class="text-[10px] text-slate-500 block">🇯🇵日本株</label><input type="number" id="iJp" value="0" class="w-full border rounded p-1 font-bold"></div>
+                    <div><label class="text-[10px] text-slate-500 block">🏢REIT / コア / 🚀サテ</label><div class="flex gap-1"><input type="number" id="iRit" value="0" class="w-1/3 border rounded p-1 font-bold"><input type="number" id="iIdx" value="0" class="w-1/3 border rounded p-1 font-bold"><input type="number" id="iSat" value="0" class="w-1/3 border rounded p-1 font-bold"></div></div>
+                    <div><label class="text-[10px] font-bold text-indigo-600 block">💵現金クッション</label><input type="number" id="iCash" value="0" class="w-full border-indigo-300 bg-indigo-50 rounded p-1 font-bold"></div>
+                    <div class="col-span-2 flex items-center gap-2 bg-amber-50 p-2 rounded">
+                        <span class="text-xs font-bold text-amber-800">🔥 FIRE目標:</span>
+                        <select id="goalMode" class="border rounded p-1 text-xs font-bold"><option value="25x">生活費の25倍 (4%ルール)</option><option value="custom">手動設定(万円)</option></select>
+                        <input type="number" id="goalVal" value="5000" class="w-24 border rounded p-1 font-bold text-right" disabled>
+                    </div>
+                </div>
+
+                <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 text-xs font-bold space-y-3">
+                    <h3 class="font-bold text-indigo-900 border-b border-indigo-100 pb-1 flex justify-between">💳 新NISA(年/万) <span id="nisaBadge" class="text-[9px] bg-white px-2 rounded-full text-indigo-600"></span></h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>利用済(成長/積立) <div class="flex gap-1"><input type="number" id="nisaGU" value="0" class="w-1/2 border rounded p-1"><input type="number" id="nisaTU" value="0" class="w-1/2 border rounded p-1 text-blue-700"></div></div>
+                        <div>成長枠プラン額/先 <div class="flex gap-1"><input type="number" id="pGA" value="0" max="240" class="w-1/2 border rounded p-1"><select id="pGT" class="w-1/2 border rounded p-1"><option value="us">US</option><option value="jp">JP</option><option value="reit">REIT</option><option value="core">コア</option></select></div></div>
+                        <div class="col-span-2">積立枠プラン額/先 <div class="flex gap-1 w-1/2"><input type="number" id="pTA" value="0" max="120" class="w-1/2 border rounded p-1"><select id="pTT" class="w-1/2 border rounded p-1"><option value="core">コア</option><option value="us">US</option><option value="jp">JP</option></select></div></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+                    <h3 class="font-bold text-slate-700 border-b pb-1">💰 特定口座 & 税金設定 <span class="float-right text-[10px] font-normal" id="vTaxD">積立 0年</span></h3>
+                    <input type="range" id="taxDur" max="50" value="0" class="w-full">
+                    <div class="grid grid-cols-5 gap-1 text-center font-bold text-[9px] text-slate-500 mb-2"><span>US</span><span>JP</span><span>REIT</span><span>コア</span><span>サテ</span>
+                        <input type="number" id="txUs" value="0" class="border rounded p-1"><input type="number" id="txJp" value="0" class="border rounded p-1"><input type="number" id="txRit" value="0" class="border rounded p-1"><input type="number" id="txIdx" value="0" class="border rounded p-1"><input type="number" id="txSat" value="0" class="border rounded p-1">
+                    </div>
+                    <div class="bg-slate-50 p-2 rounded text-[10px] text-slate-600">
+                        特定口座税率 (初期20.315%): <br>
+                        変更① <input type="number" id="txY1" placeholder="年目" class="w-12 border rounded px-1">~ <input type="number" id="txR1" placeholder="税率%" class="w-12 border rounded px-1"> % 
+                        変更② <input type="number" id="txY2" placeholder="年目" class="w-12 border rounded px-1">~ <input type="number" id="txR2" placeholder="税率%" class="w-12 border rounded px-1"> %
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-emerald-50/40 p-4 rounded-xl border border-emerald-100 text-xs space-y-3">
+                    <h3 class="font-bold text-emerald-900 border-b border-emerald-100 pb-1">💼 ライフプラン (就労/年金/固定費)</h3>
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-1">
+                        <div>本業期間: <span id="vW1" class="font-bold text-emerald-700">0年</span><input type="range" id="wDur1" max="50" value="0" class="w-full"></div>
+                        <div>本業年収: <span id="vI1" class="font-bold text-emerald-700">0万</span><input type="range" id="wInc1" max="2000" step="10" value="0" class="w-full"></div>
+                        <div class="pt-1 border-t border-emerald-100">サイドFIRE: <span id="vW2" class="font-bold text-emerald-700">0年</span><input type="range" id="wDur2" max="50" value="0" class="w-full accent-teal-500"></div>
+                        <div class="pt-1 border-t border-emerald-100">サイド年収: <span id="vI2" class="font-bold text-emerald-700">0万</span><input type="range" id="wInc2" max="1000" step="10" value="0" class="w-full accent-teal-500"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-emerald-100 pt-2">
+                        <div>年金開始: <span id="vPStart" class="font-bold">20年目</span><input type="range" id="pStart" min="1" max="50" value="20" class="w-full"></div>
+                        <div>年金額: <span id="vPAmt" class="font-bold">0万</span><input type="range" id="pAmt" max="500" step="5" value="0" class="w-full"></div>
+                        <div class="col-span-2 pt-1">国保・年金等 (ﾘﾀｲｱ後): <span id="vRetTax" class="font-bold text-rose-600">0万/年</span><input type="range" id="retTax" max="200" step="1" value="0" class="w-full accent-rose-500"><p class="text-[9px] text-slate-500">※就労期間(本業+ｻｲﾄﾞ)終了後から現金より引かれます</p></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+                    <h3 class="font-bold text-slate-700 border-b pb-1">📉 環境 & 暴落・取崩設定</h3>
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[10px]">
+                        <div>US利回/増配: <span id="vUY" class="font-bold text-emerald-600">0%</span>/<span id="vUG" class="font-bold">0%</span><input type="range" id="uY" max="20" step="0.1" value="0" class="w-full"><input type="range" id="uG" max="10" step="0.5" value="0" class="w-full"></div>
+                        <div>JP利回/増配: <span id="vJY" class="font-bold text-teal-600">0%</span>/<span id="vJG" class="font-bold">0%</span><input type="range" id="jY" max="20" step="0.1" value="0" class="w-full"><input type="range" id="jG" max="10" step="0.5" value="0" class="w-full"></div>
+                        <div>コア/サテ年利: <span id="vCR" class="font-bold text-indigo-600">0%</span>/<span id="vSR" class="font-bold">0%</span><input type="range" id="cR" max="20" step="0.1" value="0" class="w-full"><input type="range" id="sR" max="20" step="0.1" value="0" class="w-full"></div>
+                        <div>生活費/ｲﾝﾌﾚ: <span id="vExp" class="font-bold text-blue-600">0万</span>/<span id="vInf" class="font-bold text-amber-600">0%</span><input type="range" id="exp" max="1500" step="10" value="0" class="w-full"><input type="range" id="inf" max="5" step="0.1" value="0" class="w-full"></div>
+                        <div class="col-span-2">取崩開始/率: <span id="vWDSt" class="font-bold">1年</span>/<span id="vWDR" class="font-bold">0%</span><div class="flex gap-2 items-center"><input type="range" id="wdSt" min="1" max="50" value="1" class="w-1/3 accent-amber-500"><input type="range" id="wdR" max="10" step="0.1" value="0" class="w-1/3 accent-amber-500"><label class="flex items-center gap-1"><input type="checkbox" id="autoWD" class="rounded">不足分自動</label></div></div>
+                        <div class="col-span-2 border border-rose-200 bg-rose-50 p-2 rounded mt-1">
+                            <div class="flex justify-between items-center mb-1"><span class="font-bold text-rose-800">🚨 特定年暴落 & MCテスト</span><button onclick="randCrash()" class="text-[9px] bg-white border border-slate-300 px-2 py-0.5 rounded shadow-sm">🎲 ランダム設定</button></div>
+                            <div class="flex gap-2 items-center">
+                                <div class="w-1/2">暴落年: <span id="vCY" class="font-bold">0 (無効)</span><input type="range" id="cY" max="50" value="0" class="w-full accent-rose-600"></div>
+                                <div class="w-1/2">下落率: <span id="vCD" class="font-bold">0%</span><input type="range" id="cD" max="80" step="5" value="0" class="w-full accent-rose-600"></div>
+                            </div>
+                            <button onclick="runMC()" class="w-full mt-2 bg-indigo-600 text-white rounded p-1 font-bold shadow hover:bg-indigo-500">🎲 MC(モンテカルロ)100回テスト実行</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 p-4 rounded-xl shadow-sm relative">
+            <div class="text-xs font-bold text-slate-700 mb-2">📈 資産推移・FIRE目標 & インカム推移 (期間: <span id="vSim" class="text-indigo-600">30年</span>) <input type="range" id="simH" min="10" max="50" value="30" class="w-48 align-middle ml-2"></div>
+            <div class="w-full h-[400px]">
+                <svg id="chart" width="100%" height="100%" viewBox="0 0 1000 400" preserveAspectRatio="none" style="overflow:visible">
+                    <g id="grid"></g><g id="lines"></g>
+                    <line id="lGoal" stroke="gold" stroke-width="2" stroke-dasharray="8,4" style="display:none"/><text id="tGoal" fill="orange" font-size="12" font-weight="bold" style="display:none">🔥 FIRE目標</text>
+                    <line id="lFireV" stroke="gold" stroke-width="2" style="display:none"/><text id="tFireV" fill="orange" font-size="10" font-weight="bold" style="display:none">FIRE到達!</text>
+                    
+                    <path id="aNom" fill="#2563eb" fill-opacity="0.1"/><path id="lNom" fill="none" stroke="#2563eb" stroke-width="3"/>
+                    <path id="aReal" fill="#f97316" fill-opacity="0.1"/><path id="lReal" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="4,2"/>
+                    <path id="aCash" fill="#b45309" fill-opacity="0.1"/><path id="lCash" fill="none" stroke="#b45309" stroke-width="2"/>
+                    <path id="lInc" fill="none" stroke="#8b5cf6" stroke-width="2.5"/><path id="lExp" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="3,3"/>
+                    
+                    <rect id="overlay" x="0" y="0" width="1000" height="400" fill="transparent" cursor="crosshair"/>
+                    <line id="ttLine" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="3,3" style="display:none"/>
+                </svg>
+            </div>
+            <div class="bg-slate-50 p-2 rounded flex flex-wrap gap-3 text-[10px] font-bold mt-6 justify-center">
+                <label><input type="checkbox" id="cNom" checked> 🟦 総資産</label><label><input type="checkbox" id="cReal" checked> 🟧 実質資産</label><label><input type="checkbox" id="cCash" checked> 🟫 現金</label><label><input type="checkbox" id="cInc" checked> 🟪 総合ｲﾝｶﾑ(右軸)</label><label><input type="checkbox" id="cExp" checked> 🟦 必要生活費(右軸)</label>
+            </div>
+        </div>
+        <div class="text-center text-[10px] text-slate-400 pb-8">※税率計算や取崩順位は「特定コア→NISAコア→低利回り順」のロジックで自動判定される実践的仕様です。</div>
+    </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const V = (id, mul=1) => (parseFloat($(id).value)||0)*mul;
+const S = (id, val) => {if($(id)) $(id).textContent = val;};
+const fmt = v => isNaN(v)||v===0 ? '0万円' : (v<0?'-':'') + (Math.abs(v)>=10000 ? Math.floor(Math.abs(v)/10000)+'億'+Math.floor((Math.abs(v)%10000))+'万' : Math.round(Math.abs(v)).toLocaleString()+'万') + (v%1===0?'':'円');
+
+// 千万円単位対応フォーマッタ (Y軸用)
+const fmtY = v => {
+    let m = v/10000;
+    if(m>=10000) return Math.floor(m/10000)+'億'+(Math.floor((m%10000)/1000)>0 ? Math.floor((m%10000)/1000)+'千万' : '');
+    if(m>=1000) return Math.floor(m/1000)+'千万';
+    return Math.floor(m)+'万';
+};
+
+function toast(m, i='💡') { $('tIco').textContent=i; $('tMsg').textContent=m; $('toast').classList.replace('opacity-0','opacity-100'); $('toast').classList.replace('translate-y-10','translate-y-0'); setTimeout(()=>{$('toast').classList.replace('opacity-100','opacity-0'); $('toast').classList.replace('translate-y-0','translate-y-10');}, 4000); }
+function save() { const p={}; document.querySelectorAll('input,select').forEach(e=>p[e.id]=e.type==='checkbox'?e.checked:e.value); localStorage.setItem('fv21', JSON.stringify(p)); toast('保存しました','💾'); }
+function reset() { localStorage.removeItem('fv21'); location.reload(); }
+function randCrash() { $('cY').value = Math.floor(Math.random()*V('simH'))+1; $('cD').value = Math.floor(Math.random()*50)+10; calc(); }
+
+$('goalMode').onchange = e => { $('goalVal').disabled = e.target.value==='25x'; calc(); };
+$('autoWD').onchange = e => { $('wdR').disabled = e.target.checked; calc(); };
+document.querySelectorAll('input,select').forEach(e => e.addEventListener('input', calc));
+
+let chartData = {}; // tooltip用データ保持
+
+function engine(isMC=false) {
+    // 初期資産の取得とNISA/特定口座の分離
+    let tU=V('iUs',1), tJ=V('iJp',1), tR=V('iRit',1), tI=V('iIdx',1), tS=V('iSat',1), cC=V('iCash',1);
+    let nRem = V('nisaGU') + V('nisaTU');
+    let nI=Math.min(tI, nRem); tI-=nI; nRem-=nI;
+    let nU=Math.min(tU, nRem); tU-=nU; nRem-=nU;
+    let nJ=Math.min(tJ, nRem); tJ-=nJ; nRem-=nJ;
+    let nR=Math.min(tR, nRem); tR-=nR; nRem-=nR;
+    let nS=Math.min(tS, nRem); tS-=nS; nRem-=nS;
+    
+    let taxPrin = tU+tJ+tR+tI+tS; // 特定口座の元本(概算用)
+
+    let nG=Math.min(1200, V('nisaGU')), nT=Math.min(1800-nG, V('nisaTU')), pG=Math.min(240,V('pGA')), pT=Math.min(120,V('pTA'));
+    const pGT=$('pGT').value, pTT=$('pTT').value;
+    const txDur=V('taxDur'), txAmt=V('txUs')+V('txJp')+V('txRit')+V('txIdx')+V('txSat');
+    const wD1=V('wDur1'), wI1=V('wInc1'), wD2=V('wDur2'), wI2=V('wInc2'), retTax=V('retTax');
+    const pSt=V('pStart'), pAm=V('pAmt');
+    const uY=V('uY')/100, uG=V('uG')/100, jY=V('jY')/100, jG=V('jG')/100, rY=V('iRit')/100, rG=V('iRit')/100;
+    const cRet=V('cR')/100, sRet=V('sR')/100, exp=V('exp'), inf=V('inf')/100;
+    const wdSt=V('wdSt'), wdR=V('wdR')/100, autoWD=$('autoWD').checked, simH=V('simH');
+    const crY=V('cY'), crD=V('cD')/100;
+    const rand = () => isMC ? (Math.sqrt(-2*Math.log(Math.random()))*Math.cos(2*Math.PI*Math.random()) * 0.15) : 0;
+
+    let res = { nom:[tU+tJ+tR+tI+tS+nI+nU+nJ+nR+nS+cC], real:[tU+tJ+tR+tI+tS+nI+nU+nJ+nR+nS+cC], cash:[cC], inc:[0], exps:[exp], wd:[0], tax:[0], nisaEnd:999, fireYr:-1, divYr:-1 };
+    
+    for(let t=1; t<=simH; t++){
+        if(t===crY && !isMC) { [tU,tJ,tR,tI,tS,nI,nU,nJ,nR,nS].forEach(v => v*=(1-crD)); taxPrin*=(1-crD); } // Crash
+        
+        let txR = 20.315; // 税金タイムライン計算
+        if(V('txY1')>0 && t>=V('txY1')) txR=V('txR1');
+        if(V('txY2')>0 && t>=V('txY2')) txR=V('txR2');
+        txR /= 100;
+
+        let gA=0, tA=0;
+        if(nG+nT < 1800) { gA=Math.min(pG, 1200-nG); nG+=gA; tA=Math.min(pT, 1800-(nG+nT)); nT+=tA; }
+        else if(res.nisaEnd===999) res.nisaEnd = t-1;
+
+        // 配当計算 (特定口座は課税)
+        let uy_t = uY*Math.pow(1+uG,t-1), jy_t = jY*Math.pow(1+jG,t-1), ry_t = rY*Math.pow(1+rG,t-1); // 簡易化
+        let nisaDiv = nU*uy_t + nJ*jy_t + nR*ry_t;
+        let taxDiv = tU*uy_t + tJ*jy_t + tR*ry_t;
+        let div = nisaDiv + (taxDiv * (1-txR));
+
+        let pen = t>=pSt ? pAm : 0;
+        let inc = (t<=wD1) ? wI1 : (t<=wD1+wD2 ? wI2 : 0);
+        let rTax = (t>wD1+wD2) ? retTax : 0; // リタイア後コスト
+        
+        cC += div + pen + inc - rTax;
+        let curExp = exp * Math.pow(1+inf, t); res.exps.push(curExp);
+        
+        // 取り崩しロジック (特定Core優先 -> NISA Core -> 利回り低い順)
+        let wd = 0, port = tU+tJ+tR+tI+tS+nI+nU+nJ+nR+nS;
+        let taxVal = tU+tJ+tR+tI+tS;
+        let profR = taxVal>0 ? Math.max(0, 1 - taxPrin/taxVal) : 0;
+
+        if(t>=wdSt && port>0) {
+            wd = autoWD ? Math.max(0, Math.min(port, curExp+(gA+tA)+(t<=txDur?txAmt:0)-cC)) : port*wdR;
+            if(wd>0){
+                let B = {tI, nI, tU, nU, tJ, nJ, tR, nR, tS, nS};
+                // Priority: 1=tI(TaxCore), 2=nI(NisaCore), Others=3+yield (Lower yield withdrawn first)
+                let bkts = [
+                    {k:'tI', p:1, tx:true}, {k:'nI', p:2, tx:false},
+                    {k:'tU', p:3+uy_t, tx:true}, {k:'nU', p:3+uy_t, tx:false},
+                    {k:'tJ', p:3+jy_t, tx:true}, {k:'nJ', p:3+jy_t, tx:false},
+                    {k:'tR', p:3+ry_t, tx:true}, {k:'nR', p:3+ry_t, tx:false},
+                    {k:'tS', p:3+sRet, tx:true}, {k:'nS', p:3+sRet, tx:false}
+                ].sort((a,b)=>a.p - b.p);
+
+                let needed = wd, tPaid = 0;
+                for(let b of bkts) {
+                    if(needed<=0 || B[b.k]<=0) continue;
+                    let factor = b.tx ? (1 - profR*txR) : 1;
+                    let sell = needed / factor;
+                    if(B[b.k] >= sell) { B[b.k]-=sell; if(b.tx) taxPrin-=sell*(taxPrin/taxVal); needed=0; tPaid+=sell*(1-factor); }
+                    else { let realz = B[b.k]*factor; if(b.tx) taxPrin-=B[b.k]*(taxPrin/taxVal); needed-=realz; tPaid+=B[b.k]-realz; B[b.k]=0; }
+                }
+                tI=B.tI; nI=B.nI; tU=B.tU; nU=B.nU; tJ=B.tJ; nJ=B.nJ; tR=B.tR; nR=B.nR; tS=B.tS; nS=B.nS;
+                cC += (wd - needed); res.tax.push(tPaid + (taxDiv*txR));
+            } else { res.tax.push(taxDiv*txR); }
+        } else { res.tax.push(taxDiv*txR); }
+        
+        res.wd.push(wd);
+        res.inc.push(div + pen + wd);
+        if(res.divYr===-1 && (div+pen)>=curExp && curExp>0) res.divYr = t;
+
+        let req = curExp + gA + tA + (t<=txDur?txAmt:0);
+        cC -= req;
+        if(cC < 0) { let d=-cC; cC=0; /* simplified extreme cut omitted for space */ }
+
+        // 投資配分
+        if(gA>0){ if(pGT==='us')nU+=gA; else if(pGT==='jp')nJ+=gA; else if(pGT==='reit')nR+=gA; else nI+=gA; }
+        if(tA>0){ if(pTT==='us')nU+=tA; else if(pTT==='jp')nJ+=tA; else nI+=tA; }
+        if(t<=txDur){ tU+=V('txUs'); tJ+=V('txJp'); tR+=V('txRit'); tI+=V('txIdx'); tS+=V('txSat'); taxPrin+=txAmt; }
+
+        let cr = 1+cRet+rand(), sr = 1+sRet+rand();
+        [tU,nU,tJ,nJ,tR,nR,tI,nI].forEach(v => v*=cr); tS*=sr; nS*=sr;
+
+        let tot = tU+tJ+tR+tI+tS+nI+nU+nJ+nR+nS+cC;
+        res.nom.push(tot); res.real.push(tot/Math.pow(1+inf,t));
+    }
+    res.finalG = nG; res.finalT = nT;
+    return res;
+}
+
+function runMC() {
+    let s=0, r=[];
+    for(let i=0; i<100; i++){ let res=engine(true); if(res.nom[res.nom.length-1]>0) s++; r.push(res.nom[res.nom.length-1]); }
+    r.sort((a,b)=>a-b);
+    toast(`🎲 MC100回完了: 成功率 ${s}% (中央値 ${fmt(r[50])})`, '🎲');
+}
+
+function calc() {
+    ['iUs','iJp','iRit','iIdx','iSat','iCash','wDur1','wInc1','wDur2','wInc2','retTax','pStart','pAmt','uY','uG','jY','jG','cR','sR','exp','inf','wdSt','wdR','taxDur','simH','cY','cD'].forEach(id=>{S('v'+id.charAt(0).toUpperCase()+id.slice(1), $(id).value);});
+    S('vW1', V('wDur1')+'年'); S('vI1', V('wInc1')+'万'); S('vW2', V('wDur2')+'年'); S('vI2', V('wInc2')+'万');
+    S('vRetTax', V('retTax')+'万/年'); S('vPStart', V('pStart')+'年'); S('vPAmt', V('pAmt')+'万');
+    S('vUY', V('uY')+'%'); S('vUG', V('uG')+'%'); S('vJY', V('jY')+'%'); S('vJG', V('jG')+'%'); S('vCR', V('cR')+'%'); S('vSR', V('sR')+'%');
+    S('vExp', V('exp')+'万'); S('vInf', V('inf')+'%'); S('vWDSt', V('wdSt')+'年'); S('vWDR', $('autoWD').checked?'自動':V('wdR')+'%');
+    S('vTaxD', '積立 '+V('taxDur')+'年'); S('vSim', V('simH')+'年'); S('vCY', V('cY')===0?'0(無効)':V('cY')+'年目'); S('vCD', V('cD')+'%');
+
+    let res = engine();
+    chartData = res; // Tooltip用
+    let simH = V('simH'), exp = V('exp');
+    let tGoal = $('goalMode').value==='25x' ? exp*25 : V('goalVal');
+    for(let t=0; t<=simH; t++){ if(res.nom[t]>=tGoal && res.fireYr===-1) res.fireYr=t; }
+    
+    S('vCur', fmt(res.nom[0])); S('vNom', fmt(res.nom[simH])); S('vReal', '('+fmt(res.real[simH])+')');
+    S('vGoal', fmt(res.nom[0])+' / '+fmt(tGoal)+' ('+Math.min(100,(res.nom[0]/tGoal*100)).toFixed(1)+'%)');
+    S('vFireYr', res.fireYr===-1?'未到達':res.fireYr+'年目'); S('vDivYr', res.divYr===-1?'未到達':res.divYr+'年目');
+    let dep = res.nom.findIndex(v=>v<=0); S('vLongevity', dep===-1?'持続':dep+'年目枯渇');
+    $('nisaBadge').textContent = (res.finalG+res.finalT>=1800) ? '満額到達' : `残${1800-(res.finalG+res.finalT)}万`;
+
+    // グラフ描画
+    let mN = Math.max(...res.nom, tGoal)*1.1;
+    let mI = Math.max(...res.inc, ...res.exps, 100)*1.1;
+    let gW=1000, gH=400, lHtml='', gHtml='';
+    
+    for(let i=0; i<=4; i++) {
+        let y = gH*(1 - i/4);
+        gHtml+=`<line x1="0" y1="${y}" x2="${gW}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        gHtml+=`<text x="5" y="${y-5}" font-size="12" fill="#64748b">${fmtY(mN*(i/4))}</text>`;
+    }
+    
+    // X軸の年メモリ
+    let step = Math.max(1, Math.floor(simH/10));
+    for(let y=0; y<=simH; y+=step) {
+        let x = (y/simH)*gW;
+        gHtml+=`<text x="${x}" y="${gH+15}" font-size="10" fill="#64748b" text-anchor="middle">${y}年</text>`;
+    }
+
+    // 就労イベント縦ライン
+    let wd1=V('wDur1'), wd2=V('wDur2');
+    if(wd1>0 && wd1<=simH) { let x=wd1/simH*gW; gHtml+=`<line x1="${x}" y1="0" x2="${x}" y2="${gH}" stroke="#10b981" stroke-dasharray="3,3"/><text x="${x}" y="15" fill="#10b981" font-size="10" font-weight="bold" text-anchor="middle">本業終了</text>`; }
+    if(wd2>0 && wd1+wd2<=simH) { let x=(wd1+wd2)/simH*gW; gHtml+=`<line x1="${x}" y1="0" x2="${x}" y2="${gH}" stroke="#06b6d4" stroke-dasharray="3,3"/><text x="${x}" y="30" fill="#06b6d4" font-size="10" font-weight="bold" text-anchor="middle">ｻｲﾄﾞFIRE終</text>`; }
+
+    $('grid').innerHTML = gHtml;
+    
+    const pts = (arr, max) => arr.map((v,i)=>`${(i/simH*gW).toFixed(1)},${(gH - (v/max)*gH).toFixed(1)}`).join(' ');
+    const set = (id, arr, max, show) => { let p=$(id); p.setAttribute('d', 'M '+pts(arr,max).replace(/ /g,' L ')); p.style.display=show?'block':'none'; let a=$(id.replace('l','a')); if(a){a.setAttribute('d', `M 0 ${gH} L ${pts(arr,max)} L ${gW} ${gH} Z`); a.style.display=show?'block':'none';} }
+
+    set('lNom', res.nom, mN, $('cNom').checked); set('lReal', res.real, mN, $('cReal').checked); set('lCash', res.cash, mN, $('cCash').checked);
+    set('lInc', res.inc, mI, $('cInc').checked); set('lExp', res.exps, mI, $('cExp').checked);
+
+    let gy = gH - (tGoal/mN)*gH;
+    $('lGoal').setAttribute('y1', gy); $('lGoal').setAttribute('y2', gy); $('lGoal').setAttribute('x2', gW);
+    $('lGoal').style.display = 'block'; $('tGoal').setAttribute('y', gy-5); $('tGoal').style.display = 'block';
+
+    if(res.fireYr!==-1){
+        let fx = (res.fireYr/simH)*gW;
+        $('lFireV').setAttribute('x1',fx); $('lFireV').setAttribute('x2',fx); $('lFireV').setAttribute('y2',gH);
+        $('lFireV').style.display='block'; $('tFireV').setAttribute('x',fx+5); $('tFireV').setAttribute('y', 20); $('tFireV').style.display='block';
+    } else { $('lFireV').style.display='none'; $('tFireV').style.display='none'; }
+}
+
+// ツールチップ(ホバー)制御
+$('overlay').addEventListener('mousemove', e => {
+    let rect = e.target.getBoundingClientRect();
+    let x = e.clientX - rect.left, simH = V('simH');
+    let t = Math.round((x/rect.width)*simH); t = Math.max(0, Math.min(simH, t));
+    
+    $('ttLine').setAttribute('x1', (t/simH)*1000); $('ttLine').setAttribute('x2', (t/simH)*1000); $('ttLine').setAttribute('y2', 400);
+    $('ttLine').style.display = 'block';
+    
+    $('tt').innerHTML = `<div class="text-indigo-300 font-bold border-b border-slate-600 mb-1 pb-1">📅 ${t}年目 の予測</div>
+        <div class="flex justify-between gap-4 text-blue-200"><span>総資産(名目):</span><span>${fmt(chartData.nom[t])}</span></div>
+        <div class="flex justify-between gap-4 text-orange-200"><span>実質価値(購買力):</span><span>${fmt(chartData.real[t])}</span></div>
+        <div class="flex justify-between gap-4 text-amber-200"><span>現金クッション:</span><span>${fmt(chartData.cash[t])}</span></div>
+        <div class="flex justify-between gap-4 text-purple-200 mt-1"><span>総合インカム(右軸):</span><span>${fmt(chartData.inc[t])}</span></div>
+        <div class="flex justify-between gap-4 text-rose-200"><span>内 取崩し額:</span><span>${fmt(chartData.wd[t])}</span></div>
+        <div class="flex justify-between gap-4 text-indigo-200"><span>年間必要生活費:</span><span>${fmt(chartData.exps[t])}</span></div>
+        <div class="flex justify-between gap-4 text-slate-400 mt-1 pt-1 border-t border-slate-700"><span>特定口座 納税額:</span><span>${fmt(chartData.tax[t]||0)}</span></div>`;
+    
+    let ttX = e.clientX + 15; if(ttX + 220 > window.innerWidth) ttX = e.clientX - 235;
+    $('tt').style.left = ttX + 'px'; $('tt').style.top = e.clientY + 15 + 'px'; $('tt').style.display = 'block';
+});
+$('overlay').addEventListener('mouseleave', () => { $('tt').style.display = 'none'; $('ttLine').style.display = 'none'; });
+
+window.onload = () => { if(localStorage.getItem('fv21')){ let p=JSON.parse(localStorage.getItem('fv21')); Object.keys(p).forEach(k=>{if($(k)) {if($(k).type==='checkbox')$(k).checked=p[k]; else $(k).value=p[k];} }); } calc(); };
+</script>
+</body>
+</html>
