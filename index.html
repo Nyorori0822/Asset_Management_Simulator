@@ -102,7 +102,7 @@
                             </div>
                         </div>
 
-                        <div class="bg-white p-3 rounded-lg border border-indigo-100 space-y-2 font-medium">
+                        <div class="bg-white p-3 rounded-lg border border-indigo-100 space-y-3 font-medium">
                             <div class="flex justify-between items-center text-[10px] text-slate-700 font-bold"><span>生涯非課税枠 1,800万円の進捗</span><span id="nisaProgressText" class="text-indigo-700">---</span></div>
                             <div class="grid grid-cols-2 gap-2 text-[10px] bg-slate-50 p-1.5 rounded border border-slate-100 text-slate-500">
                                 <div>成長枠: <span id="txtNisaGrowthUsed" class="font-bold text-indigo-950">---</span></div>
@@ -112,6 +112,17 @@
                                 <div id="nisaGrowthBar" class="bg-indigo-600 h-full" style="width: 0%"></div>
                                 <div id="nisaTsumitateBar" class="bg-blue-400 h-full" style="width: 0%"></div>
                                 <div id="nisaRemainingBar" class="bg-transparent h-full flex-1"></div>
+                            </div>
+
+                            <div class="border-t pt-2 space-y-1">
+                                <span class="text-[10px] font-bold text-slate-600 block">新NISA プラン設定の最終的な積立比率</span>
+                                <div id="nisaRatioBarContainer" class="w-full bg-slate-100 rounded-full h-2 overflow-hidden flex border border-slate-200">
+                                    <div id="nisaRatioUsBar" class="bg-emerald-500 h-full" style="width: 0%"></div>
+                                    <div id="nisaRatioJpBar" class="bg-cyan-500 h-full" style="width: 0%"></div>
+                                    <div id="nisaRatioRitBar" class="bg-amber-500 h-full" style="width: 0%"></div>
+                                    <div id="nisaRatioCoreBar" class="bg-purple-500 h-full" style="width: 0%"></div>
+                                </div>
+                                <div id="nisaRatioText" class="flex flex-wrap justify-between text-[9px] text-slate-500 font-bold font-mono">---</div>
                             </div>
                         </div>
                     </div>
@@ -139,7 +150,7 @@
                             </div>
                         </div>
                         <div>
-                            <div class="flex justify-between items-center mb-1"><label class="text-xs font-semibold text-slate-700">特定口座投資の実行期間</label><span id="taxDurationVal" class="text-xs font-bold text-indigo-700">0 年</span></div>
+                            <div class="flex justify-between items-center mb-1"><label class="text-xs font-semibold text-slate-700">特定口座投資での投資期間</label><span id="taxDurationVal" class="text-xs font-bold text-indigo-700">0 年</span></div>
                             <input type="range" id="taxDuration" min="0" max="50" value="0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-indigo-600">
                         </div>
                     </div>
@@ -161,7 +172,7 @@
                             <input type="range" id="pensionStartYear" min="1" max="50" value="20" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-emerald-600">
                         </div>
                         <div>
-                            <div class="flex justify-between items-center mb-1"><label class="text-xs font-semibold text-slate-700">👵 年金額</label><span id="pensionAmountVal" class="text-xs font-bold text-emerald-700">0 万円</span></div>
+                            <div class="flex justify-between items-center mb-1"><label class="text-xs font-semibold text-slate-700">👵 年金年間受給額</label><span id="pensionAmountVal" class="text-xs font-bold text-emerald-700">0 万円</span></div>
                             <input type="range" id="pensionAmount" min="0" max="500" step="5" value="0" class="w-full h-1.5 bg-slate-200 rounded appearance-none pointer accent-emerald-600">
                         </div>
                         <div>
@@ -201,7 +212,7 @@
                             </div>
                             <div>
                                 <div class="flex justify-between items-center mb-1"><label class="text-[11px] font-semibold text-slate-500">🇯🇵日本高配当増配率</label><span id="jpGrowthVal" class="text-xs font-bold text-teal-600">0.0 %</span></div>
-                                <input type="range" id="jpGrowth" min="0" max="5" step="0.5" value="0" class="w-full accent-teal-600">
+                                <input type="range" id="jpGrowth" min="0" max="10" step="0.5" value="0" class="w-full accent-teal-600">
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-4 border-t pt-2">
@@ -256,7 +267,7 @@
                     <div class="w-full h-[420px]">
                         <svg id="svgChart" width="100%" height="100%" viewBox="0 0 1100 420" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff; overflow:visible;">
                             <g id="gridLines"></g><g id="borderLines"></g>
-                            <path id="pathNominalArea" fill="#2563eb" fill-opacity="0.08" /><path id="pathRealArea" fill="#f97316" fill-opacity="0.08" />
+                            <g id="chartEventLines"></g> <path id="pathNominalArea" fill="#2563eb" fill-opacity="0.08" /><path id="pathRealArea" fill="#f97316" fill-opacity="0.08" />
                             <path id="pathUsStockArea" fill="#10b981" fill-opacity="0.06" /><path id="pathJpStockArea" fill="#06b6d4" fill-opacity="0.06" />
                             <path id="pathRitStockArea" fill="#f59e0b" fill-opacity="0.06" /><path id="pathIdxStockArea" fill="#8b5cf6" fill-opacity="0.06" />
                             <path id="pathSatStockArea" fill="#ec4899" fill-opacity="0.06" /><path id="pathCashArea" fill="#b45309" fill-opacity="0.06" />
@@ -308,7 +319,7 @@
                     <div class="w-full h-[300px]">
                         <svg id="svgDivChart" width="100%" height="100%" viewBox="0 0 1100 300" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff; overflow:visible;">
                             <g id="divGridLines"></g><g id="divBorderLines"></g>
-                            <path id="pathTotalIncomeArea" fill="#8b5cf6" fill-opacity="0.1" /><path id="pathTotalDivArea" fill="#e11d48" fill-opacity="0.08" />
+                            <g id="divPerfectLine"></g> <path id="pathTotalIncomeArea" fill="#8b5cf6" fill-opacity="0.1" /><path id="pathTotalDivArea" fill="#e11d48" fill-opacity="0.08" />
                             <path id="pathReqWithdrawalArea" fill="#4f46e5" fill-opacity="0.08" />
                             
                             <path id="pathTotalIncome" fill="none" stroke="#8b5cf6" stroke-width="3" />
@@ -337,7 +348,7 @@
                                 <circle cx="16" cy="30" r="3" fill="#8b5cf6" /><text id="tooltipTotalIncomeText" x="26" y="33" font-size="9" fill="#e9d5ff">総合インカム合計: --</text>
                                 <circle cx="16" cy="44" r="3" fill="#e11d48" /><text id="tooltipTotalDivText" x="26" y="47" font-size="9" fill="#fecdd3">配当手取合計: --</text>
                                 <circle cx="16" cy="58" r="3" fill="#4f46e5" /><text id="tooltipReqWithdrawalText" x="26" y="61" font-size="9" fill="#c7d2fe">必要生活費: --</text>
-                                <circle cx="16" cy="72" r="3" fill="#2563eb" /><text id="tooltipPensionText" x="26" y="75" font-size="9" fill="#93c5fd">年金受給額: --</text>
+                                <circle cx="16" cy="72" r="3" fill="#2563eb" /><text id="tooltipPensionText" x="26" y="75" font-size="9" fill="#93c5fd">年金年間受給額: --</text>
                                 <circle cx="16" cy="88" r="3" fill="#06b6d4" /><text id="tooltipWithdrawalHistoryText" x="26" y="91" font-size="9" fill="#cffafe">定率取崩額: --</text>
                                 <circle cx="16" cy="102" r="3" fill="#10b981" /><text id="tooltipUsText" x="26" y="105" font-size="8.5" fill="#a7f3d0">🇺🇸米国配当: --</text>
                                 <circle cx="16" cy="116" r="3" fill="#0d9488" /><text id="tooltipJpText" x="26" y="119" font-size="8.5" fill="#99f6e4">🇯🇵日本配当: --</text>
@@ -349,7 +360,7 @@
                         <label class="flex items-center gap-1"><input type="checkbox" id="chkTotalIncome" checked class="rounded"><span>👑 総合インカム</span></label>
                         <label class="flex items-center gap-1"><input type="checkbox" id="chkTotalDiv" checked class="rounded"><span>💰 配当合計</span></label>
                         <label class="flex items-center gap-1"><input type="checkbox" id="chkReqWithdrawal" checked class="rounded"><span>💸 必要生活費</span></label>
-                        <label class="flex items-center gap-1"><input type="checkbox" id="chkPension" checked class="rounded"><span>👵 年金受給額</span></label>
+                        <label class="flex items-center gap-1"><input type="checkbox" id="chkPension" checked class="rounded"><span>👵 年金年間受給額</span></label>
                         <label class="flex items-center gap-1"><input type="checkbox" id="chkWithdrawalHistory" checked class="rounded"><span>✂️ 定率取崩額</span></label>
                         <label class="flex items-center gap-1"><input type="checkbox" id="chkUsDiv" checked class="rounded"><span>🇺🇸米国配当</span></label>
                         <label class="flex items-center gap-1"><input type="checkbox" id="chkJpDiv" checked class="rounded"><span>🇯🇵日本配当</span></label>
@@ -363,7 +374,7 @@
                         <table class="min-w-full divide-y divide-slate-200 text-xs text-right">
                             <thead class="bg-slate-100 font-bold text-[10px] text-slate-500 uppercase tracking-wider text-center">
                                 <tr>
-                                    <th class="p-3 text-left bg-slate-100">年</th>
+                                    <th class="p-3 text-left bg-slate-100">年 (イベント)</th>
                                     <th class="p-3 bg-slate-100 text-blue-800">総資産(名目)</th><th class="p-3 bg-slate-100">実質資産</th>
                                     <th class="p-3 bg-slate-100 text-amber-900">💵内：現金</th><th class="p-3 bg-slate-100 text-emerald-800">🇺🇸米国株</th>
                                     <th class="p-3 bg-slate-100 text-teal-800">🇯🇵日本株</th><th class="p-3 bg-slate-100 text-amber-800">🏢REIT</th>
@@ -371,7 +382,8 @@
                                     <th class="p-3 text-indigo-700 bg-indigo-50 font-bold">インフレ生活費</th>
                                     <th class="p-3 bg-slate-100">🇺🇸米国配当</th><th class="p-3 bg-slate-100">🇯🇵日本配当</th><th class="p-3 bg-slate-100">🏢REIT分配</th>
                                     <th class="p-3 text-blue-700 bg-blue-50 font-bold">👵年金受給額</th><th class="p-3 text-emerald-800 bg-emerald-50/20 font-bold">配当手取合計</th>
-                                    <th class="p-3 text-purple-800 bg-purple-50 font-bold">👑総合インカム</th><th class="p-3 text-orange-600 bg-slate-100 font-bold">定率取崩額</th>
+                                    <th class="p-3 text-orange-600 bg-orange-50 font-bold">定率取崩額</th>
+                                    <th class="p-3 text-purple-800 bg-purple-50 font-bold">👑総合インカム</th>
                                     <th class="p-3 text-rose-600 bg-slate-100">身を削る補填額</th><th class="p-3 text-rose-700 bg-rose-100 font-bold">積立不足金</th>
                                     <th class="p-3 bg-slate-100 text-center">NISA(成長/積立/残)</th><th class="p-3 bg-slate-100 text-center">状況</th>
                                 </tr>
@@ -382,7 +394,7 @@
                 </div>
             </div>
         </div>
-        <div class="bg-slate-100 text-slate-500 text-xs p-4 text-center border-t border-slate-200">※本シミュレーションは一定の環境が継続したと仮定した簡易推移です。投資判断は自己責任で行ってください。</div>
+        <div class="bg-slate-100 text-slate-500 text-xs p-4 text-center border-t border-slate-200">※本シミュレーションは一定 of 環境が継続したと仮定した簡易推移です。投資判断は自己責任で行ってください。</div>
     </div>
 
     <script>
@@ -397,7 +409,14 @@
         };
 
         const safeGet = (id) => document.getElementById(id) || (() => { throw new Error(id + " not found"); })();
-        const formatYen = (v) => v <= 0 || isNaN(v) ? '0 万円' : (v / 10000 >= 10000 ? `${Math.floor(v / 100000000)}億${Math.floor((v % 100000000) / 10000)}万円` : `${Math.round(v / 10000).toLocaleString()} 万円`);
+        
+        const formatYen = (v) => {
+            if (isNaN(v) || v === 0) return '0 万円';
+            let isNeg = v < 0;
+            let absV = Math.abs(v);
+            let str = absV / 10000 >= 10000 ? `${Math.floor(absV / 100000000)}億${Math.floor((absV % 100000000) / 10000)}万円` : `${Math.round(absV / 10000).toLocaleString()} 万円`;
+            return isNeg ? '-' + str : str;
+        };
         
         function formatYenLabel(val) {
             if (val <= 0) return "0";
@@ -432,7 +451,7 @@
             const usY = getVal('usYield') / 100, usG = getVal('usGrowth') / 100, jpY = getVal('jpYield') / 100, jpG = getVal('jpGrowth') / 100, ritY = getVal('ritYield') / 100, ritG = getVal('ritGrowth') / 100;
             const coreR = getVal('coreReturn') / 100, satR = getVal('satReturn') / 100, baseWithdraw = getVal('annualWithdrawal', 10000), inf = getVal('inflationRate') / 100;
 
-            let res = { nominal:[cUs+cJp+cRit+cIdx+cSat+cCash], real:[cUs+cJp+cRit+cIdx+cSat+cCash], usDiv:[cUs*usY], jpDiv:[cJp*jpY], ritDiv:[cRit*ritY], totalDiv:[0], cash:[cCash], reqWithdraw:[baseWithdraw], finalDeficit:[0], pension:[0], totalIncome:[0], shortfall:[0], usHist:[cUs], jpHist:[cJp], ritHist:[cRit], idxHist:[cIdx], satHist:[cSat], nisaG:[curGrowth], nisaT:[curTsum], nisaStopYear:999, firstPerfectYear:-1 };
+            let res = { nominal:[cUs+cJp+cRit+cIdx+cSat+cCash], real:[cUs+cJp+cRit+cIdx+cSat+cCash], usDiv:[cUs*usY], jpDiv:[cJp*jpY], ritDiv:[cRit*ritY], totalDiv:[0], cash:[cCash], reqWithdraw:[baseWithdraw], finalDeficit:[0], pension:[0], withdrawHist:[0], totalIncome:[0], shortfall:[0], usHist:[cUs], jpHist:[cJp], ritHist:[cRit], idxHist:[cIdx], satHist:[cSat], nisaG:[curGrowth], nisaT:[curTsum], nisaStopYear:999, firstPerfectYear:-1 };
             res.totalDiv[0] = res.usDiv[0] + res.jpDiv[0] + res.ritDiv[0]; res.totalIncome[0] = res.totalDiv[0];
 
             for (let t = 1; t <= simYears; t++) {
@@ -451,40 +470,43 @@
                 let yDiv = uDiv + jDiv + rDiv; res.totalDiv.push(yDiv);
 
                 let curPen = t >= penStart ? penAmt * Math.pow(1 + penGrow, t - penStart) : 0; res.pension.push(curPen);
-                res.totalIncome.push(yDiv + curPen);
+
+                // 資産定率取り崩し計算
+                let wAmt = 0;
+                let port = cUs + cJp + cRit + cIdx;
+                if (t >= withdrawStart && port > 0 && !autoWithdraw) {
+                    wAmt = port * withdrawRate;
+                    let s = port; cUs -= wAmt * (cUs / s); cJp -= wAmt * (cJp / s); cRit -= wAmt * (cRit / s); cIdx -= wAmt * (cIdx / s); cCash += wAmt;
+                }
 
                 cCash += yDiv + curPen + (t <= workDur ? workInc : 0);
                 let nisaRequired = gAdd + tAdd, taxRequired = t <= txDur ? (txUsM+txJpM+txRitM+txIdxM+txSatM+txUsS+txJpS+txRitS+txIdxS+txSatS) : 0;
                 let curReqW = baseWithdraw * Math.pow(1 + inf, t); res.reqWithdraw.push(curReqW);
 
-                if (res.firstPerfectYear === -1 && (yDiv + curPen) >= curReqW && curReqW > 0) res.firstPerfectYear = t;
-
-                let wAmt = 0;
-                if (t >= withdrawStart) {
-                    let port = cUs + cJp + cRit + cIdx;
-                    wAmt = autoWithdraw ? Math.max(0, Math.min(port, curReqW + nisaRequired + taxRequired - cCash)) : port * withdrawRate;
-                    if (port > 0 && wAmt > 0) {
-                        let s = port; cUs -= wAmt * (cUs / s); cJp -= wAmt * (cJp / s); cRit -= wAmt * (cRit / s); cIdx -= wAmt * (cIdx / s); cCash += wAmt;
-                    }
+                // 不足生活費の自動取り崩し補填ロジック
+                let autoCutAmt = 0;
+                let needed = nisaRequired + taxRequired + curReqW;
+                if (cCash < needed && autoWithdraw && (cUs + cJp + cRit + cIdx) > 0) {
+                    let deficit = needed - cCash;
+                    let portAvail = cUs + cJp + cRit + cIdx;
+                    autoCutAmt = Math.min(portAvail, deficit);
+                    let s = portAvail; cUs -= autoCutAmt * (cUs / s); cJp -= autoCutAmt * (cJp / s); cRit -= autoCutAmt * (cRit / s); cIdx -= autoCutAmt * (cIdx / s); cCash += autoCutAmt;
                 }
-                res.shortfall.push(cCash < (nisaRequired + taxRequired) ? (nisaRequired + taxRequired - cCash) : 0);
-                cCash = Math.max(0, cCash - (nisaRequired + taxRequired)) - curReqW;
 
-                let cut = 0, def = 0;
-                if (cCash < 0) {
-                    let d = -cCash; cCash = 0;
-                    if (cIdx >= d) { cIdx -= d; cut = d; }
-                    else {
-                        d -= cIdx; cut = cIdx; cIdx = 0;
-                        let h = cUs + cJp + cRit;
-                        if (h > 0) {
-                            let uW = Math.min(cUs, d * (cUs / h)), jW = Math.min(cJp, d * (cJp / h)), rW = Math.min(cRit, d * (cRit / h));
-                            cUs -= uW; cJp -= jW; cRit -= rW; cut += uW + jW + rW; d -= (uW + jW + rW);
-                        }
-                        let sW = Math.min(cSat, d); cSat -= sW; cut += sW; if (d - sW > 0) def = d - sW;
-                    }
-                }
-                res.finalDeficit.push(def); res.cash.push(cCash);
+                // 定率取崩し額配列への格納
+                res.withdrawHist.push(wAmt + autoCutAmt);
+
+                // 総合インカム計算 = 配当手取合計 + 年金 + 取崩額
+                let totalIncThisYear = yDiv + curPen + (wAmt + autoCutAmt);
+                res.totalIncome.push(totalIncThisYear);
+
+                if (res.firstPerfectYear === -1 && totalIncThisYear >= curReqW && curReqW > 0) res.firstPerfectYear = t;
+
+                // 現金引き去り処理
+                cCash -= needed;
+                res.shortfall.push(cCash < 0 ? -cCash : 0);
+                res.finalDeficit.push(cCash < 0 ? -cCash : 0); // 赤字補填用
+                res.cash.push(cCash);
 
                 let r = 1 + coreR, rS = 1 + satR;
                 if (t <= txDur) {
@@ -496,16 +518,18 @@
                 }
                 cUs *= r; cJp *= r; cRit *= r; cIdx *= r; cSat *= rS;
                 res.usHist.push(cUs); res.jpHist.push(cJp); res.ritHist.push(cRit); res.idxHist.push(cIdx); res.satHist.push(cSat);
-                let tot = Math.max(0, cUs + cJp + cRit + cIdx + cSat + cCash);
+                let tot = cUs + cJp + cRit + cIdx + cSat + cCash;
                 res.nominal.push(tot); res.real.push(tot / Math.pow(1 + inf, t));
             }
             return res;
         }
 
         function drawSvgChart(res) {
-            const gridG = safeGet('gridLines'), borderG = safeGet('borderLines');
+            const gridG = safeGet('gridLines'), borderG = safeGet('borderLines'), chartEventG = safeGet('chartEventLines');
             const w = 1100, h = 420, pL = 70, pR = 70, pT = 30, pB = 40, gW = w - pL - pR, gH = h - pT - pB;
             const maxVal = Math.max(...res.nominal, 1000000) * 1.15;
+            const simYears = parseInt(safeGet('simulationHorizon').value);
+            const txDur = parseInt(safeGet('taxDuration').value);
 
             let gridHtml = '';
             for (let i = 0; i <= 4; i++) {
@@ -521,6 +545,24 @@
                 borderHtml += `<text x="${x}" y="${h - pB + 16}" font-size="10" fill="#64748b" text-anchor="middle">${y === 0 ? "現在" : y + '年'}</text>`;
             }
             borderG.innerHTML = borderHtml;
+
+            // NISA/特定口座積立終了ラインの描画 (左軸グラフ)
+            let eventLinesHtml = '';
+            if (res.nisaStopYear > 0 && res.nisaStopYear <= simYears) {
+                let x = pL + (res.nisaStopYear / (res.nominal.length - 1)) * gW;
+                eventLinesHtml += `
+                    <line x1="${x}" y1="${pT}" x2="${x}" y2="${pT + gH}" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="4,2" />
+                    <text x="${x}" y="${pT - 10}" font-size="10" fill="#8b5cf6" font-weight="bold" text-anchor="middle">NISA積立終了 (${res.nisaStopYear}年目)</text>
+                `;
+            }
+            if (txDur > 0 && txDur <= simYears) {
+                let x = pL + (txDur / (res.nominal.length - 1)) * gW;
+                eventLinesHtml += `
+                    <line x1="${x}" y1="${pT}" x2="${x}" y2="${pT + gH}" stroke="#3b82f6" stroke-width="2" stroke-dasharray="4,2" />
+                    <text x="${x}" y="${pT - 22}" font-size="10" fill="#3b82f6" font-weight="bold" text-anchor="middle">特定口座投資終了 (${txDur}年目)</text>
+                `;
+            }
+            chartEventG.innerHTML = eventLinesHtml;
 
             const getPath = (data) => data.map((v, i) => `${(pL + (i / (data.length - 1)) * gW).toFixed(1)},${((pT + gH) - (v / maxVal) * gH).toFixed(1)}`).join(' ');
             const setD = (id, pts, show) => {
@@ -543,7 +585,8 @@
             // インカム（下段グラフ描画）
             const maxDiv = Math.max(...res.totalIncome, ...res.reqWithdraw, 10000) * 1.15;
             const getDivY = (v) => (20 + 240) - (v / maxDiv) * 240;
-            let divG = safeGet('divGridLines');
+            let divG = safeGet('divGridLines'), divBorderG = safeGet('divBorderLines'), divPerfectG = safeGet('divPerfectLine');
+            
             let divGridHtml = '';
             for (let i = 0; i <= 4; i++) {
                 let y = 20 + 240 * (1 - i / 4);
@@ -551,6 +594,25 @@
                 divGridHtml += `<text x="${pL - 8}" y="${y + 4}" font-size="10" fill="#0d9488" font-weight="bold" text-anchor="end">${formatYenLabel(maxDiv * (i / 4))}</text>`;
             }
             divG.innerHTML = divGridHtml;
+
+            // 右軸グラフ下部メモリ（年数）の表示追加
+            let divBorderHtml = '';
+            for (let y = 0; y < res.totalIncome.length; y += step) {
+                let x = pL + (y / (res.totalIncome.length - 1)) * gW;
+                divBorderHtml += `<text x="${x}" y="${260 + 16}" font-size="10" fill="#64748b" text-anchor="middle">${y === 0 ? "現在" : y + '年'}</text>`;
+            }
+            divBorderG.innerHTML = divBorderHtml;
+
+            // 完全配当の達成ライン表示 (右軸グラフ)
+            if (res.firstPerfectYear !== -1 && res.firstPerfectYear <= simYears) {
+                let x = pL + (res.firstPerfectYear / (res.totalIncome.length - 1)) * gW;
+                divPerfectG.innerHTML = `
+                    <line x1="${x}" y1="20" x2="${x}" y2="260" stroke="#10b981" stroke-width="2" stroke-dasharray="4,2" />
+                    <text x="${x}" y="15" font-size="10" fill="#10b981" font-weight="bold" text-anchor="middle">完全配当の達成 (${res.firstPerfectYear}年目)</text>
+                `;
+            } else {
+                divPerfectG.innerHTML = '';
+            }
 
             const getDivPath = (data) => data.map((v, i) => `${pL + (i / (data.length - 1)) * gW},${getDivY(v)}`).join(' ');
             const setDivD = (id, data, show) => {
@@ -567,6 +629,7 @@
             setDivD('pathJpDiv', res.jpDiv, safeGet('chkJpDiv').checked);
             setDivD('pathRitDiv', res.ritDiv, safeGet('chkRitDiv').checked);
             setDivD('pathPension', res.pension, safeGet('chkPension').checked);
+            setDivD('pathWithdrawalHistory', res.withdrawHist, safeGet('chkWithdrawalHistory').checked);
             setDivD('pathReqWithdrawal', res.reqWithdraw, safeGet('chkReqWithdrawal').checked);
 
             // オーバーレイバインド
@@ -603,7 +666,8 @@
                 safeGet('tooltipTotalIncomeText').textContent = `総合インカム: ${formatYen(res.totalIncome[yr])}`;
                 safeGet('tooltipTotalDivText').textContent = `配当合計: ${formatYen(res.totalDiv[yr])}`;
                 safeGet('tooltipReqWithdrawalText').textContent = `必要生活費: ${formatYen(res.reqWithdraw[yr])}`;
-                safeGet('tooltipPensionText').textContent = `年金受給額: ${formatYen(res.pension[yr])}`;
+                safeGet('tooltipPensionText').textContent = `年金年間受給額: ${formatYen(res.pension[yr])}`;
+                safeGet('tooltipWithdrawalHistoryText').textContent = `定率取崩額: ${formatYen(res.withdrawHist[yr])}`;
                 safeGet('tooltipUsText').textContent = `米国配当: ${formatYen(res.usDiv[yr])}`;
                 safeGet('tooltipJpText').textContent = `日本配当: ${formatYen(res.jpDiv[yr])}`;
                 safeGet('tooltipRitText').textContent = `REIT分配: ${formatYen(res.ritDiv[yr])}`;
@@ -614,15 +678,56 @@
             try {
                 let res = runSimulation(), horizon = parseInt(safeGet('simulationHorizon').value);
                 
-                // 新NISA情報同期
+                // 新NISA情報同期 & 年月表記詳細化
                 let rem = Math.max(0, 18000000 - (res.nisaG[0] + res.nisaT[0]));
                 let annualSetting = (parseFloat(safeGet('planGrowthAmount').value)||0)*10000 + (parseFloat(safeGet('planTsumitateAmount').value)||0)*10000;
-                safeGet('nisaFilledPeriodBadge').textContent = rem <= 0 ? "満額到達済" : (annualSetting <= 0 ? "積立停止中" : `枠満額まで約 ${Math.ceil(rem/annualSetting)} 年`);
+                
+                if (rem <= 0) {
+                    safeGet('nisaFilledPeriodBadge').textContent = "満額到達済";
+                } else if (annualSetting <= 0) {
+                    safeGet('nisaFilledPeriodBadge').textContent = "積立停止中";
+                } else {
+                    let totalMonths = Math.ceil((rem / annualSetting) * 12);
+                    let y = Math.floor(totalMonths / 12);
+                    let m = totalMonths % 12;
+                    let label = "枠満額まで約 ";
+                    if (y > 0) label += `${y}年`;
+                    if (m > 0) label += `${m}ヶ月`;
+                    safeGet('nisaFilledPeriodBadge').textContent = label;
+                }
+
                 safeGet('nisaProgressText').textContent = `利用率 ${((18000000 - rem)/180000).toFixed(1)}% / 残枠: ${(rem/10000).toFixed(0)}万円`;
                 safeGet('txtNisaGrowthUsed').textContent = `${(res.nisaG[0]/10000).toFixed(0)}万円`;
                 safeGet('txtNisaTsumitateUsed').textContent = `${(res.nisaT[0]/10000).toFixed(0)}万円`;
                 safeGet('nisaGrowthBar').style.width = `${(res.nisaG[0]/18000000)*100}%`;
                 safeGet('nisaTsumitateBar').style.width = `${(res.nisaT[0]/18000000)*100}%`;
+
+                // 最終的な積立比率グラフの同期
+                let gAmt = parseFloat(safeGet('planGrowthAmount').value)||0;
+                let tAmt = parseFloat(safeGet('planTsumitateAmount').value)||0;
+                let totalPlan = gAmt + tAmt;
+                let pGTarget = safeGet('planGrowthTarget').value;
+                let pTTarget = safeGet('planTsumitateTarget').value;
+                let pUs = 0, pJp = 0, pRit = 0, pCore = 0;
+
+                if (gAmt > 0) {
+                    if (pGTarget === 'us') pUs += gAmt; else if (pGTarget === 'jp') pJp += gAmt; else if (pGTarget === 'reit') pRit += gAmt; else pCore += gAmt;
+                }
+                if (tAmt > 0) {
+                    if (pTTarget === 'us') pUs += tAmt; else if (pTTarget === 'jp') pJp += tAmt; else pCore += tAmt;
+                }
+                if (totalPlan > 0) {
+                    let uPct = (pUs/totalPlan)*100, jPct = (pJp/totalPlan)*100, rPct = (pRit/totalPlan)*100, cPct = (pCore/totalPlan)*100;
+                    safeGet('nisaRatioUsBar').style.width = `${uPct}%`; safeGet('nisaRatioJpBar').style.width = `${jPct}%`;
+                    safeGet('nisaRatioRitBar').style.width = `${rPct}%`; safeGet('nisaRatioCoreBar').style.width = `${cPct}%`;
+                    let txts = [];
+                    if (pUs > 0) txts.push(`🇺🇸米国:${uPct.toFixed(0)}%`); if (pJp > 0) txts.push(`🇯🇵日本:${jPct.toFixed(0)}%`);
+                    if (pRit > 0) txts.push(`🏢REIT:${rPct.toFixed(0)}%`); if (pCore > 0) txts.push(`📈コア:${cPct.toFixed(0)}%`);
+                    safeGet('nisaRatioText').textContent = txts.join(' / ');
+                } else {
+                    safeGet('nisaRatioUsBar').style.width = '0%'; safeGet('nisaRatioJpBar').style.width = '0%'; safeGet('nisaRatioRitBar').style.width = '0%'; safeGet('nisaRatioCoreBar').style.width = '0%';
+                    safeGet('nisaRatioText').textContent = "積立プラン未設定";
+                }
 
                 // パラメータラベルテキスト同期
                 safeGet('usYieldVal').textContent = parseFloat(safeGet('usYield').value).toFixed(1) + " %";
@@ -665,21 +770,36 @@
 
                 // テーブル生成
                 let html = '';
+                let workDur = parseInt(safeGet('workDuration').value);
+                let penStart = parseInt(safeGet('pensionStartYear').value);
+
                 for (let y = 0; y <= horizon; y++) {
                     let isDec = y > 0 && res.cash[y] < res.cash[y-1];
                     let badge = y === 0 ? '現在地' : (res.nominal[y] <= 0 ? '枯渇' : (res.finalDeficit[y] > 0 ? '生活費不足' : (res.shortfall[y] > 0 ? '投資不足' : (isDec ? '現金取崩' : '安定運用'))));
                     let bColor = badge === '現在地' ? 'bg-slate-200 text-slate-700' : (badge === '枯渇' || badge === '生活費不足' ? 'bg-rose-100 text-rose-700' : (badge === '投資不足' ? 'bg-orange-100 text-orange-700' : 'bg-emerald-50 text-emerald-700'));
 
+                    // 現金のマイナス赤字表記対応
+                    let cashTdStyle = res.cash[y] < 0 ? 'text-rose-600 font-bold bg-rose-50' : '';
+                    
+                    // 最左列へのライフイベント追加
+                    let events = [];
+                    if (y === workDur && workDur > 0) events.push("退職");
+                    if (y === penStart) events.push("年金開始");
+                    let eventLabel = events.length > 0 ? ` (${events.join('·')})` : '';
+                    let yearColText = y === 0 ? '現在' : `${y}年目${eventLabel}`;
+
                     html += `<tr class="${y===0?'bg-slate-100 font-bold':''}">
-                        <td class="p-2 text-left font-medium">${y===0?'現在':y+'年目'}</td>
+                        <td class="p-2 text-left font-medium whitespace-nowrap">${yearColText}</td>
                         <td class="p-2 text-blue-800 font-bold">${formatYen(res.nominal[y])}</td><td>${formatYen(res.real[y])}</td>
-                        <td class="p-2 ${isDec?'bg-amber-50 font-bold':''}">${formatYen(res.cash[y])}</td>
+                        <td class="p-2 ${cashTdStyle}">${formatYen(res.cash[y])}</td>
                         <td>${formatYen(res.usHist[y])}</td><td>${formatYen(res.jpHist[y])}</td><td>${formatYen(res.ritHist[y])}</td><td>${formatYen(res.idxHist[y])}</td><td>${formatYen(res.satHist[y])}</td>
                         <td class="p-2 bg-indigo-50/30 text-indigo-900 font-bold">${formatYen(res.reqWithdraw[y])}</td>
                         <td>${formatYen(res.usDiv[y])}</td><td>${formatYen(res.jpDiv[y])}</td><td>${formatYen(res.ritDiv[y])}</td>
-                        <td class="p-2 bg-blue-50/20">${formatYen(res.pension[y])}</td><td class="font-bold">${formatYen(res.totalDiv[y])}</td><td class="font-bold bg-purple-50/30">${formatYen(res.totalIncome[y])}</td>
+                        <td class="p-2 bg-blue-50/20">${formatYen(res.pension[y])}</td><td class="font-bold">${formatYen(res.totalDiv[y])}</td>
+                        <td class="text-orange-600 font-bold bg-orange-50/50">${formatYen(res.withdrawHist[y])}</td>
+                        <td class="font-bold bg-purple-50/40 text-purple-950">${formatYen(res.totalIncome[y])}</td>
                         <td>-</td><td>-</td><td class="${res.shortfall[y]>0?'text-rose-600 font-bold bg-rose-50':''}">${res.shortfall[y]>0?formatYen(res.shortfall[y]):'-'}</td>
-                        <td class="text-center text-[10px]">成長:${(res.nisaG[y]/10000).toFixed(0)}万/積立:${(res.nisaT[y]/10000).toFixed(0)}万</td>
+                        <td class="text-center text-[10px] text-slate-500 font-mono">成長:${(res.nisaG[y]/10000).toFixed(0)}万/積立:${(res.nisaT[y]/10000).toFixed(0)}万</td>
                         <td class="text-center"><span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${bColor}">${badge}</span></td>
                     </tr>`;
                 }
@@ -701,7 +821,7 @@
             let raw = localStorage.getItem('fire_sim_saved_params');
             applyConfigToDOM(raw ? JSON.parse(raw) : SYSTEM_DEFAULTS);
 
-            const targets = ['initUsStock','initJpStock','initRitStock','initIdxStock','initSatStock','initCash','initNisaGrowth','initNisaTsumitate','planGrowthAmount','planGrowthTiming','planGrowthTarget','planTsumitateAmount','planTsumitateTiming','planTsumitateTarget','usYield','usGrowth','jpYield','jpGrowth','ritYield','ritGrowth','coreReturn','satReturn','annualWithdrawal','inflationRate','simulationHorizon','workDuration','workIncome','pensionStartYear','pensionAmount','pensionGrowth','customWithdrawStartYear','customWithdrawRate','autoWithdraw','taxUsMonthly','taxJpMonthly','taxRitMonthly','taxIdxMonthly','taxSatMonthly','taxUsSpot','taxJpSpot','taxRitSpot','taxIdxSpot','taxSatSpot','taxDuration','chkNominal','chkReal','chkUsStock','chkJpStock','chkRitStock','chkIdxStock','chkSatStock','chkCash','chkTotalIncome','chkTotalDiv','chkReqWithdrawal','chkPension','chkUsDiv','chkJpDiv','chkRitDiv'];
+            const targets = ['initUsStock','initJpStock','initRitStock','initIdxStock','initSatStock','initCash','initNisaGrowth','initNisaTsumitate','planGrowthAmount','planGrowthTiming','planGrowthTarget','planTsumitateAmount','planTsumitateTiming','planTsumitateTarget','usYield','usGrowth','jpYield','jpGrowth','ritYield','ritGrowth','coreReturn','satReturn','annualWithdrawal','inflationRate','simulationHorizon','workDuration','workIncome','pensionStartYear','pensionAmount','pensionGrowth','customWithdrawStartYear','customWithdrawRate','autoWithdraw','taxUsMonthly','taxJpMonthly','taxRitMonthly','taxIdxMonthly','taxSatMonthly','taxUsSpot','taxJpSpot','taxRitSpot','taxIdxSpot','taxSatSpot','taxDuration','chkNominal','chkReal','chkUsStock','chkJpStock','chkRitStock','chkIdxStock','chkSatStock','chkCash','chkTotalIncome','chkTotalDiv','chkReqWithdrawal','chkPension','chkWithdrawalHistory','chkUsDiv','chkJpDiv','chkRitDiv'];
             targets.forEach(id => { let el = document.getElementById(id); if(el) { el.addEventListener('input', updateAll); el.addEventListener('change', updateAll); } });
 
             safeGet('btnSave').onclick = () => {
