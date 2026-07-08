@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📊 資産運用統合シミュレーター Ver 3.1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght=400;500;700&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* カラーピッカーのネイティブスタイルをオシャレな丸型に上書き */
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; border-radius: 9999px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen py-8 px-4 sm:px-6 lg:px-8">
+
+    <!-- カスタム通知トースト -->
+    <div id="customToast" class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-300 pointer-events-none bg-indigo-600 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-indigo-500">
+        <span id="toastIcon">💡</span><span id="toastMessage" class="text-sm font-bold">メッセージ</span>
+    </div>
+
+    <!-- カスタム確認モーダル -->
+    <div id="customConfirmModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 border border-slate-700">
+            <div class="flex items-start gap-3">
+                <span class="text-2xl">🔄</span>
+                <div>
+                    <h3 class="font-bold text-white">シミュレーターのリセット</h3>
+                    <p class="text-xs text-slate-400 mt-1">保存された設定や追加された資産がすべて削除され、完全な0ベース初期状態に戻ります。よろしいですか？</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="btnConfirmCancel" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-xs py-2 px-4 rounded-lg transition">キャンセル</button>
+                <button id="btnConfirmOk" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg transition shadow-md">リセットする</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- エラー警告コンソール -->
+        <div id="errorConsole" class="hidden bg-rose-950 border-2 border-rose-500 text-rose-100 p-4 rounded-xl shadow-md">
+            <h3 class="font-bold text-rose-400 flex items-center gap-2">⚠️ システム演算エラーを検出しました</h3>
+            <div id="errorMessageSlot" class="bg-black text-rose-400 font-mono text-xs p-3 rounded mt-2 whitespace-pre-wrap"></div>
+        </div>
+
+        <!-- ヘッダーエリア -->
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 border border-slate-800 shadow-2xl">
+            <div class="flex flex-wrap justify-between items-center gap-4">
+                <div class="flex items-center gap-2.5">
+                    <h1 class="text-2xl font-bold tracking-tight text-white">📊 資産運用統合シミュレーター Ver 3.1</h1>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button id="btnExport" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow-lg transition flex items-center gap-1.5 border border-indigo-500">📥 設定をエクスポート</button>
+                    <button id="btnImport" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow-lg transition flex items-center gap-1.5 border border-indigo-500">📤 設定をインポート</button>
+                    <input type="file" id="importFileInput" class="hidden" accept=".json">
+                    <button id="btnSave" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow-lg transition flex items-center gap-1.5 border border-emerald-500">💾 設定をブラウザ保存</button>
+                    <button id="btnReset" class="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs py-2 px-4 rounded-lg shadow-lg transition flex items-center gap-1.5 border border-slate-700">🔄 リセット</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. 登録資産マスタ設定 -->
+        <div class="bg-slate-900/80 backdrop-blur rounded-2xl p-6 border border-slate-800 shadow-xl space-y-4">
+            <div class="flex flex-wrap justify-between items-center border-b border-slate-800 pb-3 gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🛠️</span>
+                    <div>
+                        <h2 class="text-sm font-bold text-white">1. 登録資産マスタ設定（兼取り崩し優先順位設定）</h2>
+                        <p class="text-[10px] text-slate-400">各資産の基本性能と色を設定します。*左側の丸いカラーアイコンをクリックすると色を変更できます。* 優先順位順に特定口座から最優先で売却・取り崩し補填されます</p>
+                    </div>
+                </div>
+                <!-- 一律性能調整係数 -->
+                <div class="flex items-center gap-3 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 shadow-inner">
+                    <span class="text-[10px] font-bold text-indigo-400">⚖️ 一律性能調整係数:</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" id="globalFactor" value="100" min="10" max="300" class="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-xs font-bold text-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono">
+                        <span class="text-[10px] font-bold text-slate-400">%</span>
+                    </div>
+                    <span class="text-[9px] text-slate-500" title="すべての利回り、成長率、増配率にこの割合（％）を掛け算して一括で保守・積極テストができます。標準は100％">（一律掛け合わせ）</span>
+                </div>
+                <button id="btnAddAsset" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-1.5 px-3 rounded-lg transition flex items-center gap-1 shadow-md">➕ 資産を追加</button>
+            </div>
+            
+            <div id="assetMasterContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- 資産カードが動的に追加されます -->
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- 左カラム：保有状況 & NISA・特定口座積立設定 -->
+            <div class="space-y-6">
+                
+                <!-- 2. 口座別保有状況 -->
+                <div class="bg-slate-900/80 backdrop-blur p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+                    <h3 class="text-sm font-bold text-white border-b border-slate-800 pb-2 flex items-center gap-1.5">💼 2. 現在の保有状況（口座別）＆安全現金設定</h3>
+                    <div id="holdingSettingsContainer" class="space-y-3">
+                        <!-- 登録資産に基づいた保有額入力欄が動的に生成されます -->
+                    </div>
+                    <div class="border-t border-slate-800 pt-3 space-y-3">
+                        <span class="text-xs font-bold text-indigo-400 block">💵 現金アロケーション（普通預金・定期預金の分離）</span>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">普通預金（万円）</label>
+                                <input type="number" id="initCashSavings" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-white focus:ring-1 focus:ring-indigo-500">
+                                <span class="text-[9px] text-slate-500 block mt-0.5">NISA移行や暴落時の補填キャッシュ</span>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">定期預金（万円：聖域）</label>
+                                <input type="number" id="initCashReserve" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-emerald-400 focus:ring-1 focus:ring-emerald-500">
+                                <span class="text-[9px] text-slate-500 block mt-0.5">生活防衛資金。原則取り崩しません</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 新NISA口座積立ルール -->
+                <div class="bg-indigo-950/20 p-6 rounded-2xl border border-indigo-900/40 shadow-xl space-y-4">
+                    <div class="border-b border-indigo-900/40 pb-2 flex justify-between items-center flex-wrap gap-2">
+                        <h3 class="text-sm font-bold text-indigo-300 flex items-center gap-1.5">💳 3. 新NISA口座進捗・移行積立ルール</h3>
+                        <span id="nisaFilledPeriodBadge" class="text-[10px] bg-indigo-900/60 text-indigo-300 border border-indigo-800 px-2 py-0.5 rounded-full font-bold">積立設定なし</span>
+                    </div>
+
+                    <!-- エラーメッセージ用枠 -->
+                    <div id="nisaLimitError" class="hidden bg-rose-950/60 border border-rose-500 text-rose-300 p-2.5 rounded-lg text-[10px] font-bold space-y-1"></div>
+
+                    <!-- 進捗プログレスバー群 -->
+                    <div class="space-y-4 bg-slate-950/40 p-3 rounded-xl border border-slate-800/80">
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center text-[10px] text-slate-400 font-bold">
+                                <span>現在の新NISA消化元本の資産別割合（1,800万上限）</span>
+                                <span id="nisaProgressText" class="text-indigo-400">0% / 残り1,800万円</span>
+                            </div>
+                            <div id="nisaSegmentedProgressBar" class="w-full bg-slate-900 rounded-full h-3 overflow-hidden flex border border-slate-800"></div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center text-[10px] text-slate-400 font-bold">
+                                <span>満額利用時（1,800万円消化時）の想定資産元本割合</span>
+                                <span class="text-emerald-400">将来予測</span>
+                            </div>
+                            <div id="nisaFutureSegmentedProgressBar" class="w-full bg-slate-900 rounded-full h-3 overflow-hidden flex border border-slate-800"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800 space-y-3">
+                        <span class="text-xs font-bold text-indigo-400 block border-b border-slate-800/60 pb-1.5">NISAへの移行積立ルール</span>
+                        <div id="nisaPlansContainer" class="space-y-3"></div>
+                        <button id="btnAddNisaPlan" class="w-full bg-indigo-900/30 hover:bg-indigo-900/50 text-indigo-300 border border-indigo-800/60 text-[10px] py-1 px-3 rounded-lg transition font-bold shadow-sm">➕ 積立設定を追加</button>
+                    </div>
+                </div>
+
+                <!-- 3-2. 特定口座積立ルール -->
+                <div class="bg-amber-950/10 p-6 rounded-2xl border border-amber-900/30 shadow-xl space-y-4">
+                    <span class="text-sm font-bold text-amber-400 block border-b border-amber-900/30 pb-1.5 flex items-center gap-1.5">💼 3-2. 特定口座の積立・スポット購入ルール</span>
+                    <div id="taxablePlansContainer" class="space-y-3"></div>
+                    <button id="btnAddTaxablePlan" class="w-full bg-amber-900/20 hover:bg-amber-900/40 text-amber-300 border border-amber-800/40 text-[10px] py-1 px-3 rounded-lg transition font-bold shadow-sm">➕ 特定積立・スポット設定を追加</button>
+                </div>
+            </div>
+
+            <!-- 右カラム：リタイア・環境設定 & 暴落・モンテカルロ設定 -->
+            <div class="space-y-6">
+                
+                <!-- 4. リタイア・環境設定 -->
+                <div class="bg-slate-900/80 backdrop-blur p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+                    <h3 class="text-sm font-bold text-white border-b border-slate-800 pb-2 flex items-center gap-1.5">👵 4. リタイア・環境パラメータ</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">希望年間生活費 (現在価値ベース: 万円)</label>
+                            <input type="number" id="annualWithdrawal" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">想定インフレ率 (物価上昇率: 年 %)</label>
+                            <input type="number" id="inflationRate" value="0.0" step="0.1" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">年金受給開始時期 (何年目から)</label>
+                            <input type="number" id="pensionStartYear" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">受給想定年金額 (万円/年)</label>
+                            <input type="number" id="pensionAmount" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-white">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[10px] text-slate-400 mb-1">シミュレーション期間 (年)</label>
+                            <input type="number" id="simulationHorizon" value="30" class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs font-bold text-indigo-400">
+                        </div>
+                    </div>
+
+                    <!-- 💼 複数就労（お仕事リスト）設定エリアの追加 -->
+                    <div class="space-y-2 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+                        <span class="text-xs font-bold text-indigo-400 block border-b border-slate-800/60 pb-1.5">💼 複数就労（サイドFIRE・お仕事別収入）プラン</span>
+                        <div id="jobsContainer" class="space-y-2 max-h-[140px] overflow-y-auto no-scrollbar">
+                            <!-- 就労プランカードが動的に追加されます -->
+                        </div>
+                        <button id="btnAddJob" class="w-full bg-indigo-900/30 hover:bg-indigo-900/50 text-indigo-300 border border-indigo-800/60 text-[10px] py-1 px-3 rounded-lg transition font-bold shadow-sm">➕ お仕事を追加</button>
+                    </div>
+
+                    <!-- プロのアドバイス機能：特定口座からNISAへの自動引っ越し -->
+                    <div class="col-span-2 flex items-center gap-2 bg-indigo-950/30 p-2.5 rounded border border-indigo-900/50">
+                        <input type="checkbox" id="autoNisaMigration" class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-1 focus:ring-indigo-500 cursor-pointer">
+                        <label for="autoNisaMigration" class="text-[10px] font-bold text-indigo-300 cursor-pointer select-none">
+                            💡 特定口座から新NISAへの自動引っ越し移行を行う（税効率の最大化）
+                        </label>
+                    </div>
+
+                    <!-- 定率・定額取り崩し詳細パラメータ -->
+                    <div class="border-t border-slate-800 pt-3 space-y-3 bg-indigo-950/10 p-3 rounded-lg border border-indigo-900/30">
+                        <div class="flex flex-col gap-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-indigo-400 block">✂️ ルールベースの定率・定額取り崩し</span>
+                                <label class="flex items-center gap-1.5 text-[10px] font-bold text-indigo-300 cursor-pointer">
+                                    <input type="checkbox" id="withdrawActive" class="rounded bg-slate-950 border-slate-800"> 取り崩しを有効にする
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between border-t border-slate-800/40 pt-1.5">
+                                <span class="text-[10px] text-slate-400">生活防衛・効率オプション</span>
+                                <label class="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400 cursor-pointer" title="現預金や配当で生活費がすでに足りている場合、それ以上余計な資産売却・引き出しを行いません">
+                                    <input type="checkbox" id="withdrawSkipIfSufficient" class="rounded bg-slate-950 border-slate-800"> 生活費（現預金・配当考慮後）を超える取り崩しを行わない
+                                </label>
+                            </div>
+                            <!-- 定期預金 vs リスク資産売却の優先順位スイッチ -->
+                            <div class="flex items-center justify-between border-t border-slate-800/40 pt-1.5">
+                                <span class="text-[10px] text-slate-400">生活防衛資金（定期預金）優先ルール</span>
+                                <label class="flex items-center gap-1.5 text-[10px] font-bold text-amber-400 cursor-pointer" title="オンにすると、普通預金が枯渇した際、リスク資産を売却する前に定期預金（Reserve）を取り崩して補填します（オフの場合は、定期預金を極力触らない聖域としてキープしリスク資産を売却します）">
+                                    <input type="checkbox" id="prioritizeReserveOverSale" class="rounded bg-slate-950 border-slate-800"> リスク資産売却より定期預金取り崩しを優先する
+                                </label>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[9px] text-slate-400 mb-0.5">開始年数（経過年）</label>
+                                <input type="number" id="withdrawStart" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="block text-[9px] text-slate-400 mb-0.5">取り崩しタイプ</label>
+                                <select id="withdrawType" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-xs text-white">
+                                    <option value="percent">定率 (%)</option>
+                                    <option value="fixed">定額 (万円/年)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[9px] text-slate-400 mb-0.5">取り崩し設定値</label>
+                                <input type="number" id="withdrawVal" value="0.0" step="0.1" class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-white">
+                            </div>
+                        </div>
+                        
+                        <!-- 税金非課税バッジ・注記の明記 -->
+                        <div class="bg-slate-950/60 p-2.5 rounded-lg border border-emerald-950/40 text-[10px] leading-relaxed space-y-1">
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">新NISA非課税特権</span>
+                            <p class="text-slate-400 font-medium">新NISA口座内（成長投資枠・つみたて枠）で発生する配当金（分配金）の受取、および元本の売却（定率・定額取り崩し、自動不足補填売却）には、国からの優遇措置により**一切税金が課されません（完全非課税）**。</p>
+                            <p class="text-slate-500 text-[9px]">※特定口座からの取り崩し・自動売却時は、評価額に対する含み益（利益）部分に対して、20.315%の分離課税が正確に逆算して控除されます。</p>
+                        </div>
+                    </div>
+
+                    <div class="col-span-2 flex items-center gap-2 bg-slate-950 p-2.5 rounded border border-slate-800">
+                        <input type="checkbox" id="autoWithdraw" class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-1 focus:ring-indigo-500 cursor-pointer">
+                        <label for="autoWithdraw" class="text-[10px] font-bold text-slate-300 cursor-pointer select-none">普通預金枯渇時に自動でリスク資産を売却補填する（優先順位順、特定最優先）</label>
+                    </div>
+                </div>
+
+                <!-- 5. 暴落・モンテカルロ設定 -->
+                <div class="bg-rose-950/20 p-6 rounded-2xl border border-rose-900/30 shadow-xl space-y-4">
+                    <div class="border-b border-rose-900/40 pb-2 flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-rose-300 flex items-center gap-1.5">💥 5. 暴落・ストレステスト・モンテカルロ設定</h3>
+                        <label class="flex items-center gap-1.5 text-[10px] font-bold text-rose-400 cursor-pointer">
+                            <input type="checkbox" id="enableStressTest" class="rounded bg-slate-950 border-slate-800"> テスト実行
+                        </label>
+                    </div>
+
+                    <div class="bg-slate-950/50 p-3 rounded-xl border border-rose-950/40 space-y-3">
+                        <span class="text-xs font-bold text-rose-400 block border-b border-rose-950/30 pb-1.5">📉 5-1. 個別指定 of 暴落イベント</span>
+                        <div id="crashEventsContainer" class="space-y-2 max-h-[140px] overflow-y-auto no-scrollbar">
+                            <!-- 個別指定の暴落条件がここに追加されます -->
+                        </div>
+                        <button id="btnAddCrashEvent" class="w-full bg-rose-900/20 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 text-[10px] py-1 px-3 rounded-lg transition font-bold shadow-sm">➕ 暴落時期を追加</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 bg-slate-950/50 p-3 rounded-xl border border-rose-950/40 text-xs font-medium">
+                        <div class="col-span-2 border-b border-rose-950/30 pb-1.5 flex justify-between items-center">
+                            <span class="text-xs font-bold text-rose-400">🎲 5-2. ランダムモンテカルロ試験</span>
+                            <label class="flex items-center gap-1 text-[10px] text-slate-400 cursor-pointer">
+                                <input type="checkbox" id="runMonteCarlo" class="rounded bg-slate-900 border-slate-700"> 実行
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-[9px] text-slate-400 mb-1">ランダム試行回数 (回)</label>
+                            <input type="number" id="monteCarloRuns" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-white font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] text-slate-400 mb-1">想定年間ボラティリティ (%)</label>
+                            <input type="number" id="marketVolatility" value="0" class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-white font-mono">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. シミュレーション総合評価サマリー -->
+        <div class="p-6 bg-slate-900 rounded-2xl border border-slate-800 shadow-2xl space-y-4">
+            <h3 class="text-xs font-bold text-indigo-400 uppercase tracking-wider">📋 6. シミュレーション総合評価サマリー</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1">💼 現在の総資産額</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-blue-400 block" id="sumTotalAssets">---</span>
+                </div>
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1">🛡️ NISA生涯枠達成</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-indigo-400 block" id="sumNisaFilled">---</span>
+                </div>
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1">💰 年間手取り配当ピーク</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-emerald-400 block" id="sumPeakDividend">---</span>
+                </div>
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1">👑 完全配当生活の達成</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-emerald-400 block" id="sumPerfectYear">---</span>
+                </div>
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1" id="reserveWarningLabel">👵 定期預金取り崩し</span>
+                    <span class="text-xs sm:text-sm font-extrabold block text-slate-500" id="sumReserveAlert">---</span>
+                </div>
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1" id="sumTargetYearNominalLabel">---</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-teal-400 block" id="sumFinalNominal">---</span>
+                </div>
+                <div class="text-center p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                    <span class="text-[9px] text-slate-400 block mb-1" id="sumTargetYearRealLabel">---</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-400 block" id="sumFinalReal">---</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 📊 グラフズーム＆表示エリアコントローラー -->
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <span class="text-lg">🔍</span>
+                <div>
+                    <h4 class="text-xs font-bold text-white">表示期間ズーム・スライドコントロール</h4>
+                    <p class="text-[9px] text-slate-400">グラフの描画期間を絞り込んで、特定期間（例: リタイア直後）の細かい推移を高解像度で確認できます。</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4 bg-slate-950/80 px-4 py-2 rounded-xl border border-slate-800 text-xs font-bold">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-slate-500 text-[10px]">開始:</span>
+                    <input type="number" id="zoomStart" value="0" min="0" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-indigo-300 font-mono text-xs font-bold">
+                    <span class="text-slate-500 text-[10px]">年目</span>
+                </div>
+                <span class="text-slate-700">〜</span>
+                <div class="flex items-center gap-1.5">
+                    <span class="text-slate-500 text-[10px]">終了:</span>
+                    <input type="number" id="zoomEnd" value="30" min="1" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-indigo-300 font-mono text-xs font-bold">
+                    <span class="text-slate-500 text-[10px]">年目</span>
+                </div>
+                <button id="btnResetZoom" class="bg-indigo-900/60 hover:bg-indigo-800 text-indigo-300 text-[9px] px-2 py-0.5 rounded border border-indigo-700/50 transition">ズーム初期化</button>
+            </div>
+        </div>
+
+        <!-- 資産構成チャート (スクロールラッパーによる飛び出しガード) -->
+        <div class="bg-slate-900/80 backdrop-blur border border-slate-800 p-6 rounded-2xl shadow-xl max-w-full overflow-hidden">
+            <div class="text-xs font-bold text-slate-300 mb-3 flex justify-between items-center flex-wrap gap-2">
+                <span class="text-sm font-bold text-white flex items-center gap-1.5">📈 資産構成・インフレ調整購買力 & モンテカルロバンド推移</span>
+                <span id="mcStatusBadge" class="hidden text-[10px] text-indigo-400 bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-800">---</span>
+            </div>
+            <div class="w-full overflow-x-auto no-scrollbar">
+                <div class="min-w-[800px] lg:min-w-[1000px] h-[600px] relative">
+                    <svg id="svgChart" width="100%" height="100%" viewBox="0 0 1100 600" xmlns="http://www.w3.org/2000/svg" style="overflow:visible; background: transparent;">
+                        <g id="gridLines"></g>
+                        <g id="borderLines"></g>
+                        <g id="bandArea"></g>
+                        <g id="chartEventLines"></g>
+                        <g id="linesGroup"></g>
+                        
+                        <rect id="chartOverlayLeft" fill="transparent" style="cursor:crosshair;" />
+                        <line id="tooltipVerticalLineLeft" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3" style="display:none;" />
+                        <g id="tooltipBoxLeft" style="display:none; pointer-events:none; z-index: 50;">
+                            <rect x="0" y="0" width="240" height="240" rx="8" fill="#090d16" fill-opacity="0.95" stroke="#334155" stroke-width="1.5" />
+                            <text id="tooltipYearTextLeft" x="12" y="18" font-size="11" font-weight="bold" fill="#ffffff">経過年</text>
+                            <g id="tooltipDynamicItemsContainer" transform="translate(12, 34)"></g>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+            <!-- 動的チェックボックス凡例コンテナ -->
+            <div id="chartLegendContainer" class="flex flex-wrap justify-center gap-x-4 gap-y-1.5 mt-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800 text-[10px] font-bold text-slate-400"></div>
+        </div>
+
+        <!-- インカム支出チャート (スクロールラッパーによる飛び出しガード) -->
+        <div class="bg-slate-900/80 backdrop-blur border border-slate-800 p-6 rounded-2xl shadow-xl max-w-full overflow-hidden">
+            <div class="text-xs font-bold text-slate-300 mb-3">
+                <span class="text-sm font-bold text-white flex items-center gap-1.5">💰 年間手取り分配金インカム ＆ 必要生活費の推移 (任意・自動取崩を含む)</span>
+            </div>
+            <div class="w-full overflow-x-auto no-scrollbar">
+                <div class="min-w-[800px] lg:min-w-[1000px] h-[600px] relative">
+                    <svg id="svgDivChart" width="100%" height="100%" viewBox="0 0 1100 600" xmlns="http://www.w3.org/2000/svg" style="overflow:visible; background: transparent;">
+                        <g id="divGridLines"></g>
+                        <g id="divBorderLines"></g>
+                        <g id="divPerfectLine"></g>
+                        <g id="divLinesGroup"></g>
+                        
+                        <rect id="chartOverlayRight" fill="transparent" style="cursor:crosshair;" />
+                        <line id="tooltipVerticalLineRight" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3" style="display:none;" />
+                        <g id="tooltipBoxRight" style="display:none; pointer-events:none; z-index: 50;">
+                            <rect width="240" height="220" rx="8" fill="#090d16" fill-opacity="0.95" stroke="#334155" stroke-width="1.5" />
+                            <text id="tooltipYearTextRight" x="12" y="16" font-size="10.5" font-weight="bold" fill="#ffffff">経過年</text>
+                            <g id="tooltipDivDynamicItemsContainer" transform="translate(12, 30)"></g>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+            <div id="divLegendContainer" class="flex flex-wrap justify-center gap-x-4 gap-y-1.5 mt-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800 text-[10px] font-bold text-slate-400"></div>
+        </div>
+
+        <!-- 年間詳細スプレッドデータ -->
+        <div class="font-medium">
+            <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2"><span>📊</span> 1年毎 of 精密シミュレーションデータ内訳 (スプレッドシート互換)</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 shadow-2xl max-w-full">
+                <table class="min-w-full divide-y divide-slate-800 text-xs text-right">
+                    <thead id="fullTableHeader" class="bg-slate-900 font-bold text-[10px] text-slate-400 uppercase tracking-wider text-center">
+                        <!-- 挿入される動的ヘッダー -->
+                    </thead>
+                    <tbody id="fullTableBody" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // グローバルコアステート
+        let ASSETS_MASTER = [];
+        let HOLDING_SETTINGS = [];
+        let NISA_PLANS = [];
+        let TAXABLE_PLANS = [];
+        let CRASH_EVENTS = [];
+        let WORK_JOBS = []; // 💼 複数就労ステート
+
+        const COLOR_PALETTE = ["#8b5cf6", "#a855f7", "#ec4899", "#f43f5e", "#06b6d4", "#0ea5e9", "#10b981", "#f59e0b", "#3b82f6"];
+
+        // 安全なDOM要素取得
+        function safeGet(id) {
+            const el = document.getElementById(id);
+            if (!el) {
+                return { value: "0", checked: false, style: {}, classList: { add:()=>{}, remove:()=>{} } };
+            }
+            return el;
+        }
+
+        // チェックボックス状態の安全取得（標準ON）
+        function getCheckboxState(id, defaultState = true) {
+            const el = document.getElementById(id);
+            return el ? el.checked : defaultState;
+        }
+
+        // 優先順位の上下移動
+        function moveAsset(index, direction) {
+            if (direction === 'up' && index > 0) {
+                const temp = ASSETS_MASTER[index];
+                ASSETS_MASTER[index] = ASSETS_MASTER[index - 1];
+                ASSETS_MASTER[index - 1] = temp;
+            } else if (direction === 'down' && index < ASSETS_MASTER.length - 1) {
+                const temp = ASSETS_MASTER[index];
+                ASSETS_MASTER[index] = ASSETS_MASTER[index + 1];
+                ASSETS_MASTER[index + 1] = temp;
+            }
+            renderAssetMasterUI();
+        }
+
+        // 💼 複数就労UIのレンダリング・管理関数
+        function renderJobsUI() {
+            const container = safeGet('jobsContainer');
+            if (container.tagName) {
+                container.innerHTML = WORK_JOBS.map((job, index) => `
+                    <div class="flex items-center gap-1.5 text-[10px] bg-slate-950/60 p-2 rounded-lg border border-slate-800">
+                        <input type="text" value="${job.name}" onchange="updateJob(${index}, 'name', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-[10px] w-1/4 font-bold" placeholder="仕事名">
+                        <input type="number" value="${job.startYear !== undefined ? job.startYear : 1}" onchange="updateJob(${index}, 'startYear', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1 py-1 text-center text-white font-mono w-10 text-[10px] font-bold" min="1" title="就労開始年目">
+                        <span class="text-slate-500 font-bold text-[9px] whitespace-nowrap">〜</span>
+                        <input type="number" value="${job.endYear !== undefined ? job.endYear : (job.duration || 3)}" onchange="updateJob(${index}, 'endYear', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1 py-1 text-center text-white font-mono w-10 text-[10px] font-bold" min="1" title="就労終了年目">
+                        <span class="text-slate-500 font-bold text-[9px] whitespace-nowrap">年目</span>
+                        <input type="number" value="${job.income}" onchange="updateJob(${index}, 'income', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1 py-1 text-center text-white font-mono w-14 text-[10px] font-bold">
+                        <span class="text-slate-500 font-bold text-[9px] whitespace-nowrap">万/年</span>
+                        <button onclick="deleteJob(${index})" class="text-rose-500 hover:text-rose-400 font-bold text-xs ml-auto">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function updateJob(index, prop, val) {
+            WORK_JOBS[index][prop] = (prop === 'startYear' || prop === 'endYear' || prop === 'duration' || prop === 'income') ? (parseFloat(val) || 0) : val;
+            updateAll();
+        }
+
+        function addJob() {
+            WORK_JOBS.push({ id: Date.now(), name: `仕事 ${WORK_JOBS.length + 1}`, startYear: 1, endYear: 3, income: 100 });
+            renderJobsUI();
+            updateAll();
+        }
+
+        function deleteJob(index) {
+            WORK_JOBS.splice(index, 1);
+            renderJobsUI();
+            updateAll();
+        }
+
+        // アセットカードの描画処理
+        function renderAssetMasterUI() {
+            const container = safeGet('assetMasterContainer');
+            if (container.tagName) {
+                container.innerHTML = ASSETS_MASTER.map((asset, index) => `
+                    <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col justify-between space-y-3 relative">
+                        <button onclick="deleteAsset(${asset.id})" class="absolute top-2 right-2 text-rose-500 hover:text-rose-400 font-bold text-xs">✕</button>
+                        
+                        <div class="flex items-center gap-2 pb-2 border-b border-slate-800/60">
+                            <input type="color" value="${asset.color}" onchange="updateAssetProperty(${asset.id}, 'color', this.value)" class="w-5 h-5 rounded-full border-none cursor-pointer bg-transparent overflow-hidden flex-shrink-0" title="カラーを変更">
+                            <input type="text" value="${asset.name}" onchange="updateAssetProperty(${asset.id}, 'name', this.value)" class="bg-transparent text-xs font-bold text-white border-none focus:outline-none w-full">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-400">
+                            <div>
+                                <label class="block mb-0.5">初期利回り (%)</label>
+                                <input type="number" step="0.1" value="${asset.yield}" onchange="updateAssetProperty(${asset.id}, 'yield', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-white font-mono text-center text-xs">
+                            </div>
+                            <div>
+                                <label class="block mb-0.5">想定成長率 (年%)</label>
+                                <input type="number" step="0.1" value="${asset.growth}" onchange="updateAssetProperty(${asset.id}, 'growth', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-white font-mono text-center text-xs">
+                            </div>
+                            <div>
+                                <label class="block mb-0.5">配当増配率 (年%)</label>
+                                <input type="number" step="0.1" value="${asset.divGrowth}" onchange="updateAssetProperty(${asset.id}, 'divGrowth', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-white font-mono text-center text-xs">
+                            </div>
+                            <div>
+                                <label class="block mb-0.5">分配方法</label>
+                                <select onchange="updateAssetProperty(${asset.id}, 'isReinvest', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-white text-[9px] font-bold">
+                                    <option value="false" ${asset.isReinvest === false || asset.isReinvest === 'false' ? 'selected' : ''}>受け取り</option>
+                                    <option value="true" ${asset.isReinvest === true || asset.isReinvest === 'true' ? 'selected' : ''}>再投資</option>
+                                    <option value="none" ${asset.isReinvest === 'none' ? 'selected' : ''}>分配なし</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 優先順位コントロールを最下部のフッターに独立配置 -->
+                        <div class="border-t border-slate-800/60 pt-2 flex justify-between items-center text-[10px] text-slate-500">
+                            <span class="font-bold text-indigo-400">取り崩し順位: ${index + 1}位</span>
+                            <div class="flex items-center gap-1 bg-slate-950 rounded-lg p-0.5 border border-slate-800 shadow-sm">
+                                <button onclick="moveAsset(${index}, 'up')" class="text-indigo-400 hover:text-indigo-300 text-xs px-1.5 font-bold">▲</button>
+                                <button onclick="moveAsset(${index}, 'down')" class="text-indigo-400 hover:text-indigo-300 text-xs px-1.5 font-bold">▼</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            renderHoldingSettingsUI();
+            renderNisaPlansUI();
+            renderTaxablePlansUI();
+            updateAll();
+        }
+
+        // 口座別保有額入力エリアの描画（元本ベースと時価評価額、口座種類の細分化）
+        function renderHoldingSettingsUI() {
+            const container = safeGet('holdingSettingsContainer');
+            if (container.tagName) {
+                container.innerHTML = ASSETS_MASTER.map(asset => {
+                    const h = HOLDING_SETTINGS.find(x => x.assetId === asset.id) || { taxable: 0, nisaGrowth: 0, nisaTsumitate: 0, taxableCost: 0, nisaGrowthCost: 0, nisaTsumitateCost: 0 };
+                    return `
+                        <div class="bg-slate-950/40 p-3 rounded-xl border border-slate-800/60 space-y-2 text-xs">
+                            <div class="flex items-center gap-1.5 font-bold text-slate-300">
+                                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${asset.color}"></span>
+                                <span>${asset.name}</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-[9px] text-slate-500 mb-0.5">特定口座評価額 (万)</label>
+                                    <input type="number" value="${h.taxable || 0}" onchange="updateHoldingAmount(${asset.id}, 'taxable', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-white font-mono text-center text-[10px] font-bold">
+                                    <label class="block text-[8px] text-slate-600 mt-0.5">買付元本(万)</label>
+                                    <input type="number" value="${h.taxableCost !== undefined ? h.taxableCost : (h.taxable || 0)}" onchange="updateHoldingAmount(${asset.id}, 'taxableCost', this.value)" class="w-full bg-slate-950/30 border border-slate-900 rounded px-1 py-0.5 text-slate-500 font-mono text-center text-[9px]">
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] text-indigo-400 mb-0.5">NISA成長時価 (万)</label>
+                                    <input type="number" value="${h.nisaGrowth || 0}" onchange="updateHoldingAmount(${asset.id}, 'nisaGrowth', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-white font-mono text-center text-[10px] font-bold">
+                                    <label class="block text-[8px] text-indigo-500/80 mt-0.5">NISA消費元本(万)</label>
+                                    <input type="number" value="${h.nisaGrowthCost !== undefined ? h.nisaGrowthCost : (h.nisaGrowth || 0)}" onchange="updateHoldingAmount(${asset.id}, 'nisaGrowthCost', this.value)" class="w-full bg-slate-950/30 border border-slate-900 rounded px-1 py-0.5 text-indigo-500/80 font-mono text-center text-[9px]">
+                                </div>
+                                <div>
+                                    <label class="block text-[9px] text-blue-400 mb-0.5">NISAつみたて時価 (万)</label>
+                                    <input type="number" value="${h.nisaTsumitate || 0}" onchange="updateHoldingAmount(${asset.id}, 'nisaTsumitate', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-white font-mono text-center text-[10px] font-bold">
+                                    <label class="block text-[8px] text-blue-500/80 mt-0.5">NISA消費元本(万)</label>
+                                    <input type="number" value="${h.nisaTsumitateCost !== undefined ? h.nisaTsumitateCost : (h.nisaTsumitate || 0)}" onchange="updateHoldingAmount(${asset.id}, 'nisaTsumitateCost', this.value)" class="w-full bg-slate-950/30 border border-slate-900 rounded px-1 py-0.5 text-blue-500/80 font-mono text-center text-[9px]">
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // NISA積立プランUI描画
+        function renderNisaPlansUI() {
+            const container = safeGet('nisaPlansContainer');
+            if (container.tagName) {
+                container.innerHTML = NISA_PLANS.map((plan, index) => {
+                    const optAssets = ASSETS_MASTER.map(a => `<option value="${a.id}" ${plan.assetId === a.id ? 'selected' : ''}>${a.name}</option>`).join('');
+                    const unitLabel = plan.timing === 'monthly' ? '万/月' : '万/年';
+                    return `
+                        <div class="flex items-center gap-1.5 text-[10px] bg-slate-950/60 p-2 rounded-lg border border-slate-800">
+                            <select onchange="updateNisaPlan(${index}, 'assetId', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-[10px] w-2/5 font-bold">${optAssets}</select>
+                            <input type="number" value="${plan.amount}" onchange="updateNisaPlan(${index}, 'amount', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1 py-1 text-center text-white font-mono w-16 text-[10px] font-bold">
+                            <span class="text-slate-500 font-bold text-[9px] whitespace-nowrap w-8">${unitLabel}</span>
+                            <select onchange="updateNisaPlan(${index}, 'timing', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-[9px] font-bold">
+                                <option value="monthly" ${plan.timing === 'monthly' ? 'selected' : ''}>毎月積立</option>
+                                <option value="lump" ${plan.timing === 'lump' ? 'selected' : ''}>年初一括</option>
+                            </select>
+                            <select onchange="updateNisaPlan(${index}, 'type', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-[9px] font-bold">
+                                <option value="tsumitate" ${plan.type === 'tsumitate' ? 'selected' : ''}>つみたて枠</option>
+                                <option value="growth" ${plan.type === 'growth' ? 'selected' : ''}>成長枠</option>
+                            </select>
+                            <button onclick="deleteNisaPlan(${index})" class="text-rose-500 hover:text-rose-400 font-bold text-xs ml-auto">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 特定口座積立・スポット購入プランUI描画
+        function renderTaxablePlansUI() {
+            const container = safeGet('taxablePlansContainer');
+            if (container.tagName) {
+                container.innerHTML = TAXABLE_PLANS.map((plan, index) => {
+                    const optAssets = ASSETS_MASTER.map(a => `<option value="${a.id}" ${plan.assetId === a.id ? 'selected' : ''}>${a.name}</option>`).join('');
+                    const unitLabel = plan.timing === 'monthly' ? '万/月' : '万/年';
+                    return `
+                        <div class="flex items-center gap-1.5 text-[10px] bg-slate-950/60 p-2 rounded-lg border border-slate-800">
+                            <select onchange="updateTaxablePlan(${index}, 'assetId', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-[10px] w-2/5 font-bold">${optAssets}</select>
+                            <input type="number" value="${plan.amount}" onchange="updateTaxablePlan(${index}, 'amount', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1 py-1 text-center text-white font-mono w-16 text-[10px] font-bold">
+                            <span class="text-slate-500 font-bold text-[9px] whitespace-nowrap w-8">${unitLabel}</span>
+                            <select onchange="updateTaxablePlan(${index}, 'timing', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-[9px] font-bold">
+                                <option value="monthly" ${plan.timing === 'monthly' ? 'selected' : ''}>毎月積立</option>
+                                <option value="spot" ${plan.timing === 'spot' ? 'selected' : ''}>スポット</option>
+                            </select>
+                            <span class="text-slate-500 font-bold text-[9px] ml-1">期間:</span>
+                            <input type="number" value="${plan.duration}" onchange="updateTaxablePlan(${index}, 'duration', this.value)" class="bg-slate-900 border border-slate-800 rounded px-1 py-1 text-center text-white font-mono w-10 text-[10px] font-bold">
+                            <span class="text-slate-500 font-bold text-[9px]">年</span>
+                            <button onclick="deleteTaxablePlan(${index})" class="text-rose-500 hover:text-rose-400 font-bold text-xs ml-auto">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 暴落テスト要素UI描画
+        function renderCrashEventsUI() {
+            const container = safeGet('crashEventsContainer');
+            if (container.tagName) {
+                container.innerHTML = CRASH_EVENTS.map((event, index) => `
+                    <div class="flex items-center gap-2 bg-slate-950/60 p-2 rounded-lg border border-rose-950/30 text-[10px] font-bold">
+                        <span class="text-rose-400">🚨 暴落</span>
+                        <input type="number" value="${event.year}" onchange="updateCrashEvent(${index}, 'year', this.value)" class="bg-slate-900 border border-slate-800 rounded text-center text-white font-mono w-10 py-0.5 text-[10px]">
+                        <span class="text-slate-500">年目</span>
+                        <span class="text-rose-400 ml-2">下落率:</span>
+                        <input type="number" value="${event.impactRate}" onchange="updateCrashEvent(${index}, 'impactRate', this.value)" class="bg-slate-900 border border-slate-800 rounded text-center text-rose-300 font-mono w-12 py-0.5 text-[10px]">
+                        <span class="text-rose-400">%</span>
+                        <button onclick="deleteCrashEvent(${index})" class="text-rose-500 hover:text-rose-400 font-bold text-xs ml-auto">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // プロパティ更新ハンドラ
+        function updateAssetProperty(id, prop, val) {
+            const asset = ASSETS_MASTER.find(x => x.id === id);
+            if (asset) {
+                if (prop === 'isReinvest') {
+                    asset[prop] = val === 'true' ? true : (val === 'false' ? false : 'none');
+                } else if (prop === 'color' || prop === 'name') {
+                    asset[prop] = val;
+                } else {
+                    asset[prop] = parseFloat(val);
+                }
+                updateAll();
+            }
+        }
+
+        // マスタ新規追加
+        function addAsset() {
+            const nextId = ASSETS_MASTER.length > 0 ? Math.max(...ASSETS_MASTER.map(x => x.id)) + 1 : 1;
+            const newColor = COLOR_PALETTE[nextId % COLOR_PALETTE.length];
+            ASSETS_MASTER.push({ id: nextId, name: `新規資産 ${nextId}`, yield: 0.0, growth: 0.0, divGrowth: 0.0, isReinvest: 'none', color: newColor, active: true });
+            HOLDING_SETTINGS.push({ assetId: nextId, taxable: 0.0, taxableCost: 0.0, nisaGrowth: 0.0, nisaGrowthCost: 0.0, nisaTsumitate: 0.0, nisaTsumitateCost: 0.0 });
+            renderAssetMasterUI();
+        }
+
+        // マスタ削除
+        function deleteAsset(id) {
+            ASSETS_MASTER = ASSETS_MASTER.filter(x => x.id !== id);
+            HOLDING_SETTINGS = HOLDING_SETTINGS.filter(x => x.assetId !== id);
+            NISA_PLANS = NISA_PLANS.filter(x => x.assetId !== id);
+            TAXABLE_PLANS = TAXABLE_PLANS.filter(x => x.assetId !== id);
+            renderAssetMasterUI();
+        }
+
+        // 保有額更新
+        function updateHoldingAmount(assetId, prop, val) {
+            const h = HOLDING_SETTINGS.find(x => x.assetId === assetId);
+            if (h) {
+                h[prop] = parseFloat(val) || 0.0;
+            } else {
+                let obj = { assetId, taxable: 0, taxableCost: 0, nisaGrowth: 0, nisaGrowthCost: 0, nisaTsumitate: 0, nisaTsumitateCost: 0 };
+                obj[prop] = parseFloat(val) || 0.0;
+                HOLDING_SETTINGS.push(obj);
+            }
+            updateAll();
+        }
+
+        // NISA設定更新
+        function updateNisaPlan(index, prop, val) {
+            NISA_PLANS[index][prop] = (prop === 'assetId' || prop === 'amount') ? parseFloat(val) : val;
+            if (prop === 'timing' || prop === 'type') {
+                renderNisaPlansUI();
+            }
+            updateAll();
+        }
+
+        // NISA設定の新規作成
+        function addNisaPlan() {
+            if (ASSETS_MASTER.length === 0) {
+                showToast('先に資産マスタを設定してください', '⚠️');
+                return;
+            }
+            NISA_PLANS.push({ assetId: ASSETS_MASTER[0].id, amount: 0, timing: "monthly", type: "tsumitate" });
+            renderNisaPlansUI();
+            updateAll();
+        }
+
+        function deleteNisaPlan(index) {
+            NISA_PLANS.splice(index, 1);
+            renderNisaPlansUI();
+            updateAll();
+        }
+
+        // 特定口座設定更新
+        function updateTaxablePlan(index, prop, val) {
+            TAXABLE_PLANS[index][prop] = (prop === 'assetId' || prop === 'amount' || prop === 'duration') ? parseFloat(val) : val;
+            if (prop === 'timing') {
+                renderTaxablePlansUI();
+            }
+            updateAll();
+        }
+
+        // 特定口座設定の新規作成
+        function addTaxablePlan() {
+            if (ASSETS_MASTER.length === 0) {
+                showToast('先に資産マスタを設定してください', '⚠️');
+                return;
+            }
+            TAXABLE_PLANS.push({ assetId: ASSETS_MASTER[0].id, amount: 0, timing: "monthly", duration: 0 });
+            renderTaxablePlansUI();
+            updateAll();
+        }
+
+        function deleteTaxablePlan(index) {
+            TAXABLE_PLANS.splice(index, 1);
+            renderTaxablePlansUI();
+            updateAll();
+        }
+
+        function updateCrashEvent(index, prop, val) {
+            CRASH_EVENTS[index][prop] = parseInt(val) || 0;
+            updateAll();
+        }
+
+        // 暴落テストに一律の初期値を適用してクラッシュを抑止
+        function addCrashEvent() {
+            CRASH_EVENTS.push({ id: Date.now(), year: 5, impactRate: 30 });
+            renderCrashEventsUI();
+            updateAll();
+        }
+
+        function deleteCrashEvent(index) {
+            CRASH_EVENTS.splice(index, 1);
+            renderCrashEventsUI();
+            updateAll();
+        }
+
+        // リスク資産売却のコアヘルパー（重複ロジックの整理と税引精密計算の適用）
+        function sellAssetsToCover(remNeed, taxableHoldings, taxableCosts, nisaGHoldings, nisaTHoldings, detailArray) {
+            let soldTotal = 0;
+            // 1. 特定口座から最優先で売却 (含み益の分離課税考慮)
+            for (let asset of ASSETS_MASTER) {
+                if (remNeed <= 0) break;
+                let rawBal = taxableHoldings[asset.id];
+                if (rawBal > 0) {
+                    let costRatio = taxableCosts[asset.id] / rawBal;
+                    let effectiveTaxRate = 0.20315 * Math.max(0, 1.0 - costRatio);
+                    
+                    let neededBeforeTax = remNeed / (1.0 - effectiveTaxRate);
+                    let sellAmt = Math.min(rawBal, neededBeforeTax);
+                    let netAmt = sellAmt * (1.0 - effectiveTaxRate);
+
+                    taxableHoldings[asset.id] -= sellAmt;
+                    taxableCosts[asset.id] = Math.max(0, taxableCosts[asset.id] - (sellAmt * costRatio));
+
+                    remNeed -= netAmt;
+                    soldTotal += netAmt;
+
+                    if (sellAmt > 0) {
+                        detailArray.push(`${formatYen(netAmt)} : (補・特)${asset.name}`);
+                    }
+                }
+            }
+            // 2. それでも足りなければ新NISA成長枠から自動補填
+            for (let asset of ASSETS_MASTER) {
+                if (remNeed <= 0) break;
+                let rawBal = nisaGHoldings[asset.id];
+                if (rawBal > 0) {
+                    let sellAmt = Math.min(rawBal, remNeed);
+                    nisaGHoldings[asset.id] -= sellAmt;
+                    remNeed -= sellAmt;
+                    soldTotal += sellAmt;
+
+                    if (sellAmt > 0) {
+                        detailArray.push(`${formatYen(sellAmt)} : (補・N成)${asset.name}`);
+                    }
+                }
+            }
+            // 3. それでも足りなければ新NISAつみたて枠から自動補填
+            for (let asset of ASSETS_MASTER) {
+                if (remNeed <= 0) break;
+                let rawBal = nisaTHoldings[asset.id];
+                if (rawBal > 0) {
+                    let sellAmt = Math.min(rawBal, remNeed);
+                    nisaTHoldings[asset.id] -= sellAmt;
+                    remNeed -= sellAmt;
+                    soldTotal += sellAmt;
+
+                    if (sellAmt > 0) {
+                        detailArray.push(`${formatYen(sellAmt)} : (補・Nつ)${asset.name}`);
+                    }
+                }
+            }
+            return soldTotal;
+        }
+
+        // シミュレーションコア演算エンジン (精密税計算＋特定NISA移行対応＋一律性能調整係数)
+        function runSimulation(isMonteCarlo = false, volatility = 0) {
+            const getVal = (id) => parseFloat(safeGet(id).value) || 0;
+            const simYears = getVal('simulationHorizon');
+            const penStart = getVal('pensionStartYear');
+            const penAmt = getVal('pensionAmount') * 10000;
+            const autoWithdraw = safeGet('autoWithdraw').checked;
+            const baseWithdraw = getVal('annualWithdrawal') * 10000;
+            const inf = getVal('inflationRate') / 100;
+
+            const withdrawActive = safeGet('withdrawActive').checked;
+            const withdrawSkipIfSufficient = getCheckboxState('withdrawSkipIfSufficient', false);
+            const withdrawStart = getVal('withdrawStart');
+            const withdrawType = safeGet('withdrawType').value;
+            const withdrawVal = getVal('withdrawVal');
+            
+            // 定期預金優先スイッチ
+            const prioritizeReserve = getCheckboxState('prioritizeReserveOverSale', false);
+
+            // プロのアドバイス機能：自動移行トグル
+            const autoNisaMigration = getCheckboxState('autoNisaMigration', false);
+
+            // 一律性能調整係数 (倍率の適用)
+            const globalFactor = (parseFloat(safeGet('globalFactor').value) || 100) / 100;
+
+            // 普通預金(流動性)と定期預金(聖域)の分離シミュレート
+            let cashSavings = getVal('initCashSavings') * 10000;
+            let cashReserve = getVal('initCashReserve') * 10000;
+            let cSavings = cashSavings;
+            let cReserve = cashReserve;
+
+            // 口座別ディープコピー（評価額と買付コストを管理）
+            let taxableHoldings = {};
+            let taxableCosts = {}; 
+            let nisaGHoldings = {};
+            let nisaTHoldings = {};
+            
+            let nisaCumulatedFunding = {}; // 非課税投資枠消化残高（元本ベース）
+
+            ASSETS_MASTER.forEach(asset => {
+                const h = HOLDING_SETTINGS.find(x => x.assetId === asset.id) || { taxable: 0, taxableCost: 0, nisaGrowth: 0, nisaGrowthCost: 0, nisaTsumitate: 0, nisaTsumitateCost: 0 };
+                taxableHoldings[asset.id] = h.taxable * 10000;
+                taxableCosts[asset.id] = (h.taxableCost !== undefined ? h.taxableCost : h.taxable) * 10000;
+                nisaGHoldings[asset.id] = h.nisaGrowth * 10000;
+                nisaTHoldings[asset.id] = h.nisaTsumitate * 10000;
+                
+                nisaCumulatedFunding[asset.id] = ((h.nisaGrowthCost !== undefined ? h.nisaGrowthCost : h.nisaGrowth) + 
+                                                  (h.nisaTsumitateCost !== undefined ? h.nisaTsumitateCost : h.nisaTsumitate)) * 10000;
+            });
+
+            // 性能調整係数を適用
+            let currentYields = {};
+            ASSETS_MASTER.forEach(asset => {
+                currentYields[asset.id] = asset.yield * globalFactor;
+            });
+
+            let res = {
+                nominal: [],
+                real: [],
+                cash: [],
+                holdingsHistory: {},
+                taxableHoldingsHistory: {},
+                nisaGHoldingsHistory: {},
+                nisaTHoldingsHistory: {},
+                nisaCumulatedFundingHistory: {}, 
+                dividendsHistory: {},
+                pension: [],
+                totalDiv: [],
+                reqWithdraw: [],
+                withdrawalHistory: [], 
+                autoWithdrawalHistory: [], 
+                totalIncome: [],
+                withdrawnDetails: [], // 年ごとの詳細取り崩し明細
+                nisaStopYear: 999,
+                firstPerfectYear: -1,
+                hasReserveBreached: false,
+                reserveBreachedYear: -1
+            };
+
+            // 0年目 (現在)
+            let initialTotal = cSavings + cReserve;
+            ASSETS_MASTER.forEach(asset => {
+                let initVal = taxableHoldings[asset.id] + nisaGHoldings[asset.id] + nisaTHoldings[asset.id];
+                initialTotal += initVal;
+
+                res.holdingsHistory[asset.id] = [initVal];
+                res.taxableHoldingsHistory[asset.id] = [taxableHoldings[asset.id]];
+                res.nisaGHoldingsHistory[asset.id] = [nisaGHoldings[asset.id]];
+                res.nisaTHoldingsHistory[asset.id] = [nisaTHoldings[asset.id]];
+                res.nisaCumulatedFundingHistory[asset.id] = [nisaCumulatedFunding[asset.id]];
+                
+                let costRatio = taxableHoldings[asset.id] > 0 ? (taxableCosts[asset.id] / taxableHoldings[asset.id]) : 1.0;
+                let profitRatio = Math.max(0, 1.0 - costRatio);
+                let effectiveTaxRate = 0.20315 * profitRatio;
+                
+                let initTaxDiv = asset.isReinvest !== 'none' ? (taxableHoldings[asset.id] * (currentYields[asset.id] / 100) * (1 - effectiveTaxRate)) : 0;
+                let initNisaDiv = asset.isReinvest !== 'none' ? ((nisaGHoldings[asset.id] + nisaTHoldings[asset.id]) * (currentYields[asset.id] / 100)) : 0;
+                res.dividendsHistory[asset.id] = [initTaxDiv + initNisaDiv];
+            });
+
+            res.nominal.push(initialTotal);
+            res.real.push(initialTotal);
+            res.cash.push(cSavings + cReserve);
+            res.pension.push(0);
+            res.totalDiv.push(Object.values(res.dividendsHistory).reduce((a, b) => a + b[0], 0));
+            res.reqWithdraw.push(baseWithdraw);
+            res.withdrawalHistory.push(0);
+            res.autoWithdrawalHistory.push(0);
+            res.totalIncome.push(res.totalDiv[0]);
+            res.withdrawnDetails.push("-");
+
+            for (let t = 1; t <= simYears; t++) {
+                let currentYearTotalDiv = 0;
+                let currentYearDividends = {};
+                let withdrawnDetailStr = [];
+
+                let totalCumNisaNow = Object.values(nisaCumulatedFunding).reduce((a, b) => a + b, 0);
+
+                // 特定口座から新NISAへの自動引っ越し移行
+                if (autoNisaMigration && totalCumNisaNow < 18000000) {
+                    let yearMigrationLimit = 3600000;
+                    let activeMigratedAmt = 0;
+
+                    for (let asset of ASSETS_MASTER) {
+                        if ((18000000 - totalCumNisaNow) <= 0 || activeMigratedAmt >= yearMigrationLimit) break;
+
+                        let rawTaxableBal = taxableHoldings[asset.id];
+                        if (rawTaxableBal > 0) {
+                            let maxToMove = Math.min(rawTaxableBal, yearMigrationLimit - activeMigratedAmt, 18000000 - totalCumNisaNow);
+                            if (maxToMove <= 1000) continue;
+
+                            let costRatio = rawTaxableBal > 0 ? (taxableCosts[asset.id] / rawTaxableBal) : 1.0;
+                            let profitRatio = Math.max(0, 1.0 - costRatio);
+                            let profitTax = (maxToMove * profitRatio) * 0.20315;
+                            let netCashFromSale = maxToMove - profitTax;
+
+                            taxableHoldings[asset.id] -= maxToMove;
+                            taxableCosts[asset.id] = Math.max(0, taxableCosts[asset.id] - (maxToMove * costRatio));
+
+                            let growthRoom = 12000000 - Object.values(nisaGHoldings).reduce((a,b)=>a+b, 0);
+                            if (growthRoom > 0) {
+                                let toGrowth = Math.min(netCashFromSale, growthRoom);
+                                nisaGHoldings[asset.id] += toGrowth;
+                                nisaCumulatedFunding[asset.id] += toGrowth;
+                                netCashFromSale -= toGrowth;
+                            }
+                            if (netCashFromSale > 0) {
+                                nisaTHoldings[asset.id] += netCashFromSale;
+                                nisaCumulatedFunding[asset.id] += netCashFromSale;
+                            }
+
+                            activeMigratedAmt += maxToMove;
+                            totalCumNisaNow = Object.values(nisaCumulatedFunding).reduce((a, b) => a + b, 0);
+                            withdrawnDetailStr.push(`(移)${formatYen(maxToMove)} 特定 ➔ NISA: ${asset.name}`);
+                        }
+                    }
+                }
+
+                // 1. 新NISA生涯枠新規買付
+                let nisaPlanGAlloc = {};
+                let nisaPlanTAlloc = {};
+                
+                NISA_PLANS.forEach(plan => {
+                    let totalCumNisa = Object.values(nisaCumulatedFunding).reduce((a, b) => a + b, 0);
+                    if (totalCumNisa < 18000000) {
+                        let multiplier = plan.timing === 'monthly' ? 12 : 1;
+                        let potentialAdd = plan.amount * multiplier * 10000;
+                        let actAdd = Math.min(potentialAdd, 18000000 - totalCumNisa);
+                        
+                        if (plan.type === 'growth') {
+                            nisaPlanGAlloc[plan.assetId] = (nisaPlanGAlloc[plan.assetId] || 0) + actAdd;
+                        } else {
+                            nisaPlanTAlloc[plan.assetId] = (nisaPlanTAlloc[plan.assetId] || 0) + actAdd;
+                        }
+                        nisaCumulatedFunding[plan.assetId] = (nisaCumulatedFunding[plan.assetId] || 0) + actAdd;
+                    }
+                });
+
+                totalCumNisaNow = Object.values(nisaCumulatedFunding).reduce((a, b) => a + b, 0);
+                if (totalCumNisaNow >= 18000000 && res.nisaStopYear === 999) {
+                    res.nisaStopYear = t;
+                }
+
+                ASSETS_MASTER.forEach(asset => {
+                    if (!res.nisaCumulatedFundingHistory[asset.id]) {
+                        res.nisaCumulatedFundingHistory[asset.id] = [];
+                    }
+                    res.nisaCumulatedFundingHistory[asset.id].push(nisaCumulatedFunding[asset.id] || 0);
+                });
+
+                // 2. 特定口座の積立・スポット買付
+                let taxablePlanAlloc = {};
+                TAXABLE_PLANS.forEach(plan => {
+                    if (t <= plan.duration) {
+                        let multiplier = plan.timing === 'monthly' ? 12 : 1;
+                        let potentialAdd = plan.amount * multiplier * 10000;
+                        // 🛠️ 【解決済】 plan.assetId のプロパティ呼び出しを一貫させ、 ReferenceError: asset is not defined を完全に解決
+                        taxablePlanAlloc[plan.assetId] = (taxablePlanAlloc[plan.assetId] || 0) + potentialAdd;
+                    }
+                });
+
+                // 3. 配当金（手取り）の精密計算
+                ASSETS_MASTER.forEach(asset => {
+                    let divHand = 0;
+                    if (asset.isReinvest !== 'none') {
+                        let costRatio = taxableHoldings[asset.id] > 0 ? (taxableCosts[asset.id] / taxableHoldings[asset.id]) : 1.0;
+                        let profitRatio = Math.max(0, 1.0 - costRatio);
+                        let effectiveTaxRate = 0.20315 * profitRatio;
+
+                        divHand = (taxableHoldings[asset.id] * (currentYields[asset.id] / 100) * (1 - effectiveTaxRate)) + 
+                                  ((nisaGHoldings[asset.id] + nisaTHoldings[asset.id]) * (currentYields[asset.id] / 100));
+                    }
+                    currentYearDividends[asset.id] = divHand;
+                    currentYearTotalDiv += divHand;
+                });
+                res.totalDiv.push(currentYearTotalDiv);
+
+                // 4. 年金および動的複数就労収入の精密範囲（〇年目〜〇年目）判定と合算
+                let curPen = t >= penStart ? penAmt : 0;
+                res.pension.push(curPen);
+                
+                let workRev = 0;
+                WORK_JOBS.forEach(job => {
+                    // 開始年と終了年の判定。 startYear や endYear が未設定の場合は従来の duration（1年目から）と完全互換
+                    let sYr = job.startYear !== undefined ? parseInt(job.startYear) : 1;
+                    let eYr = job.endYear !== undefined ? parseInt(job.endYear) : (job.duration || 3);
+                    if (t >= sYr && t <= eYr) {
+                        workRev += job.income * 10000;
+                    }
+                });
+
+                cSavings += currentYearTotalDiv + curPen + workRev;
+
+                // NISA買付 & 特定口座買付費用を普通預金(Saving)から引き落とし
+                let actNisaGAddTotal = Object.values(nisaPlanGAlloc).reduce((a, b) => a + b, 0);
+                let actNisaTAddTotal = Object.values(nisaPlanTAlloc).reduce((a, b) => a + b, 0);
+                let actTaxableAddTotal = Object.values(taxablePlanAlloc).reduce((a, b) => a + b, 0);
+                cSavings -= (actNisaGAddTotal + actNisaTAddTotal + actTaxableAddTotal);
+
+                ASSETS_MASTER.forEach(asset => {
+                    if (taxablePlanAlloc[asset.id]) {
+                        taxableCosts[asset.id] += taxablePlanAlloc[asset.id];
+                    }
+                });
+
+                // 配当金自動再投資
+                ASSETS_MASTER.forEach(asset => {
+                    if (asset.isReinvest === true || asset.isReinvest === 'true') {
+                        let totalCumNisa = Object.values(nisaCumulatedFunding).reduce((a, b) => a + b, 0);
+                        let divAmt = currentYearDividends[asset.id];
+                        
+                        if (totalCumNisa < 18000000) {
+                            let actNisaAdd = Math.min(divAmt, 18000000 - totalCumNisa);
+                            nisaGHoldings[asset.id] += actNisaAdd;
+                            nisaCumulatedFunding[asset.id] += actNisaAdd;
+                            divAmt -= actNisaAdd;
+                        }
+                        taxableHoldings[asset.id] += divAmt; 
+                        taxableCosts[asset.id] += divAmt;
+                        cSavings -= currentYearDividends[asset.id];
+                    }
+                });
+
+                // 任意取り崩し
+                let customWithdrawalAmt = 0;
+                let curReqW = baseWithdraw * Math.pow(1 + inf, t);
+                res.reqWithdraw.push(curReqW);
+
+                let executeWithdraw = withdrawActive && t >= withdrawStart;
+
+                if (executeWithdraw) {
+                    let totalPortfolio = 0;
+                    ASSETS_MASTER.forEach(asset => {
+                        totalPortfolio += taxableHoldings[asset.id] + nisaGHoldings[asset.id] + nisaTHoldings[asset.id];
+                    });
+
+                    let targetAmt = 0;
+                    if (withdrawType === 'percent') {
+                        targetAmt = totalPortfolio * (withdrawVal / 100);
+                    } else {
+                        targetAmt = withdrawVal * 10000;
+                    }
+
+                    if (withdrawSkipIfSufficient) {
+                        let maxAllowedWithdraw = Math.max(0, curReqW - cSavings);
+                        targetAmt = Math.min(targetAmt, maxAllowedWithdraw);
+                    }
+
+                    let remNeed = targetAmt;
+                    
+                    for (let asset of ASSETS_MASTER) {
+                        if (remNeed <= 0) break;
+                        let rawBal = taxableHoldings[asset.id];
+                        if (rawBal > 0) {
+                            let costRatio = taxableCosts[asset.id] / rawBal;
+                            let effectiveTaxRate = 0.20315 * Math.max(0, 1.0 - costRatio);
+                            let neededBeforeTax = remNeed / (1.0 - effectiveTaxRate);
+                            let sellAmt = Math.min(rawBal, neededBeforeTax);
+                            let netAmt = sellAmt * (1.0 - effectiveTaxRate);
+                            
+                            taxableHoldings[asset.id] -= sellAmt;
+                            taxableCosts[asset.id] = Math.max(0, taxableCosts[asset.id] - (sellAmt * costRatio));
+                            
+                            remNeed -= netAmt;
+                            customWithdrawalAmt += netAmt;
+
+                            if (sellAmt > 0) {
+                                withdrawnDetailStr.push(`${formatYen(netAmt)} : (特)${asset.name}`);
+                            }
+                        }
+                    }
+
+                    for (let asset of ASSETS_MASTER) {
+                        if (remNeed <= 0) break;
+                        let rawBal = nisaGHoldings[asset.id];
+                        if (rawBal > 0) {
+                            let sellAmt = Math.min(rawBal, remNeed);
+                            nisaGHoldings[asset.id] -= sellAmt;
+                            remNeed -= sellAmt;
+                            customWithdrawalAmt += sellAmt;
+
+                            if (sellAmt > 0) {
+                                withdrawnDetailStr.push(`${formatYen(sellAmt)} : (N成)${asset.name}`);
+                            }
+                        }
+                    }
+
+                    for (let asset of ASSETS_MASTER) {
+                        if (remNeed <= 0) break;
+                        let rawBal = nisaTHoldings[asset.id];
+                        if (rawBal > 0) {
+                            let sellAmt = Math.min(rawBal, remNeed);
+                            nisaTHoldings[asset.id] -= sellAmt;
+                            remNeed -= sellAmt;
+                            customWithdrawalAmt += sellAmt;
+
+                            if (sellAmt > 0) {
+                                withdrawnDetailStr.push(`${formatYen(sellAmt)} : (Nつ)${asset.name}`);
+                            }
+                        }
+                    }
+                    cSavings += customWithdrawalAmt;
+                }
+                res.withdrawalHistory.push(customWithdrawalAmt);
+
+                // 生活費の控除
+                cSavings -= curReqW;
+
+                // 普通預金枯渇時の優先引き落とし切り替え判定
+                let autoCutAmt = 0;
+                if (cSavings < 0) {
+                    let deficit = -cSavings;
+
+                    if (prioritizeReserve) {
+                        // 【定期預金優先ルール】：まず定期預金を取り崩す
+                        let withdrawFromReserve = Math.min(cReserve, deficit);
+                        cReserve -= withdrawFromReserve;
+                        cSavings += withdrawFromReserve;
+                        if (withdrawFromReserve > 0) {
+                            withdrawnDetailStr.push(`${formatYen(withdrawFromReserve)} : 定期預金取崩`);
+                        }
+
+                        // それでも足りず、リスク資産自動売却が有効なら売却
+                        if (cSavings < 0 && autoWithdraw) {
+                            let remNeed = -cSavings;
+                            let soldAmt = sellAssetsToCover(remNeed, taxableHoldings, taxableCosts, nisaGHoldings, nisaTHoldings, withdrawnDetailStr);
+                            cSavings += soldAmt;
+                            autoCutAmt += soldAmt;
+                        }
+                    } else {
+                        // 【資産売却優先】：まずリスク資産を自動売却補填
+                        if (autoWithdraw) {
+                            let soldAmt = sellAssetsToCover(deficit, taxableHoldings, taxableCosts, nisaGHoldings, nisaTHoldings, withdrawnDetailStr);
+                            cSavings += soldAmt;
+                            autoCutAmt += soldAmt;
+                        }
+
+                        // それでも足りなければ定期預金を取り崩す
+                        if (cSavings < 0) {
+                            let remainDeficit = -cSavings;
+                            let withdrawFromReserve = Math.min(cReserve, remainDeficit);
+                            cReserve -= withdrawFromReserve;
+                            cSavings += withdrawFromReserve;
+                            if (withdrawFromReserve > 0) {
+                                withdrawnDetailStr.push(`${formatYen(withdrawFromReserve)} : 定期預金取崩`);
+                            }
+                        }
+                    }
+                }
+
+                res.autoWithdrawalHistory.push(autoCutAmt);
+                res.withdrawnDetails.push(withdrawnDetailStr.join('\n') || '-');
+                res.totalIncome.push(currentYearTotalDiv + curPen + customWithdrawalAmt + autoCutAmt);
+
+                if (res.firstPerfectYear === -1 && currentYearTotalDiv >= curReqW && curReqW > 0) {
+                    res.firstPerfectYear = t;
+                }
+
+                // 定期預金（聖域）侵害チェック
+                if (cReserve < cashReserve) {
+                    res.hasReserveBreached = true;
+                    if (res.reserveBreachedYear === -1) res.reserveBreachedYear = t;
+                }
+                res.cash.push(cSavings + cReserve);
+
+                // 暴落インパクトの適用
+                let currentYearImpact = 0;
+                if (safeGet('enableStressTest').checked && !isMonteCarlo) {
+                    const crash = CRASH_EVENTS.find(e => e.year === t);
+                    if (crash) currentYearImpact = crash.impactRate / 100;
+                }
+
+                // 資産成長
+                ASSETS_MASTER.forEach(asset => {
+                    if (nisaPlanGAlloc[asset.id]) nisaGHoldings[asset.id] += nisaPlanGAlloc[asset.id];
+                    if (nisaPlanTAlloc[asset.id]) nisaTHoldings[asset.id] += nisaPlanTAlloc[asset.id];
+                    if (taxablePlanAlloc[asset.id]) taxableHoldings[asset.id] += taxablePlanAlloc[asset.id];
+
+                    let r = (asset.growth * globalFactor) / 100;
+
+                    if (isMonteCarlo) {
+                        let randNormal = boxMullerTransform();
+                        r += randNormal * (volatility / 100);
+                    }
+
+                    taxableHoldings[asset.id] *= (1 - currentYearImpact);
+                    taxableHoldings[asset.id] *= (1 + r);
+                    taxableCosts[asset.id] *= (1 - currentYearImpact);
+
+                    nisaGHoldings[asset.id] *= (1 - currentYearImpact);
+                    nisaGHoldings[asset.id] *= (1 + r);
+
+                    nisaTHoldings[asset.id] *= (1 - currentYearImpact);
+                    nisaTHoldings[asset.id] *= (1 + r);
+
+                    currentYields[asset.id] *= (1 + ((asset.divGrowth * globalFactor) / 100));
+
+                    let totalHoldVal = taxableHoldings[asset.id] + nisaGHoldings[asset.id] + nisaTHoldings[asset.id];
+                    res.holdingsHistory[asset.id].push(totalHoldVal);
+                    res.taxableHoldingsHistory[asset.id].push(taxableHoldings[asset.id]);
+                    res.nisaGHoldingsHistory[asset.id].push(nisaGHoldings[asset.id]);
+                    res.nisaTHoldingsHistory[asset.id].push(nisaTHoldings[asset.id]);
+
+                    let costRatio = taxableHoldings[asset.id] > 0 ? (taxableCosts[asset.id] / taxableHoldings[asset.id]) : 1.0;
+                    let profitRatio = Math.max(0, 1.0 - costRatio);
+                    let effectiveTaxRate = 0.20315 * profitRatio;
+
+                    let nextTaxDiv = asset.isReinvest !== 'none' ? (taxableHoldings[asset.id] * (currentYields[asset.id] / 100) * (1 - effectiveTaxRate)) : 0;
+                    let nextNisaDiv = asset.isReinvest !== 'none' ? ((nisaGHoldings[asset.id] + nisaTHoldings[asset.id]) * (currentYields[asset.id] / 100)) : 0;
+                    res.dividendsHistory[asset.id].push(nextTaxDiv + nextNisaDiv);
+                });
+
+                let tot = cSavings + cReserve + Object.values(taxableHoldings).reduce((a, b) => a+b, 0) + 
+                                 Object.values(nisaGHoldings).reduce((a, b) => a+b, 0) + 
+                                 Object.values(nisaTHoldings).reduce((a, b) => a+b, 0);
+                res.nominal.push(tot);
+                res.real.push(tot / Math.pow(1 + inf, t));
+            }
+            return res;
+        }
+
+        function boxMullerTransform() {
+            let u = 0, v = 0;
+            while(u === 0) u = Math.random();
+            while(v === 0) v = Math.random();
+            return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        }
+
+        // モンテカルロシミュレーション統計
+        function runMonteCarloAnalysis() {
+            const isRun = safeGet('runMonteCarlo').checked;
+            if (!isRun) return null;
+
+            const runs = parseInt(safeGet('monteCarloRuns').value) || 50;
+            const volatility = parseFloat(safeGet('marketVolatility').value) || 15;
+            const simYears = parseInt(safeGet('simulationHorizon').value) || 30;
+
+            let allRuns = [];
+            for (let i = 0; i < runs; i++) {
+                let result = runSimulation(true, volatility);
+                allRuns.push(result.nominal);
+            }
+
+            let stats = { p5: [], p50: [], p95: [] };
+            for (let t = 0; t <= simYears; t++) {
+                let values = allRuns.map(run => run[t]).sort((a,b) => a - b);
+                stats.p5.push(values[Math.floor(runs * 0.05)] || values[0]);
+                stats.p50.push(values[Math.floor(runs * 0.5)] || values[0]);
+                stats.p95.push(values[Math.floor(runs * 0.95)] || values[values.length - 1]);
+            }
+            return stats;
+        }
+
+        let cachedSimResult = null;
+        let cachedMCStats = null;
+
+        // NISA投資枠限度エラーチェック
+        function checkNisaLimitLimits() {
+            let errorContainer = safeGet('nisaLimitError');
+            let errors = [];
+
+            let totalTsumitateMonthly = 0;
+            let totalGrowthAnnual = 0;
+
+            NISA_PLANS.forEach(plan => {
+                if (plan.type === 'tsumitate') {
+                    if (plan.timing === 'monthly') {
+                        totalTsumitateMonthly += plan.amount;
+                    } else {
+                        totalTsumitateMonthly += (plan.amount / 12);
+                    }
+                } else if (plan.type === 'growth') {
+                    if (plan.timing === 'lump') {
+                        totalGrowthAnnual += plan.amount;
+                    } else {
+                        totalGrowthAnnual += (plan.amount * 12);
+                    }
+                }
+            });
+
+            if (totalTsumitateMonthly > 10) {
+                errors.push(`⚠️ つみたて投資枠の積立上限（月間10万円、年間120万円）を超えています（現在設定: 月換算 ${totalTsumitateMonthly.toFixed(1)}万円）。`);
+            }
+            if (totalGrowthAnnual > 240) {
+                errors.push(`⚠️ 成長投資枠の年間上限（240万円）を超えています（現在設定: 年額 ${totalGrowthAnnual.toFixed(1)}万円）。`);
+            }
+            if ((totalTsumitateMonthly * 12 + totalGrowthAnnual) > 360) {
+                errors.push(`⚠️ 新NISA口座の全体年間利用限度枠（360万円）を超えています（現在合計: 年額 ${(totalTsumitateMonthly * 12 + totalGrowthAnnual).toFixed(1)}万円）。`);
+            }
+
+            if (errors.length > 0) {
+                errorContainer.classList.remove('hidden');
+                errorContainer.innerHTML = errors.map(err => `<div>${err}</div>`).join('');
+            } else {
+                errorContainer.classList.add('hidden');
+            }
+        }
+
+        // 新NISAポートフォリオ比率セグメント進捗バー (買付元本基準に完全同期)
+        function renderSegmentedNisaBars() {
+            let totalMax = 18000000;
+            let nisaSegmentedProgressBar = safeGet('nisaSegmentedProgressBar');
+            let nisaFutureSegmentedProgressBar = safeGet('nisaFutureSegmentedProgressBar');
+
+            // 現在の進捗バー (買付元本コストベース)
+            let currentBarHtml = '';
+            let totalCumNow = 0;
+            ASSETS_MASTER.forEach(asset => {
+                const h = HOLDING_SETTINGS.find(x => x.assetId === asset.id) || { taxable: 0, nisaGrowth: 0, nisaTsumitate: 0, nisaGrowthCost: 0, nisaTsumitateCost: 0 };
+                let assetNisaCostNow = ((h.nisaGrowthCost !== undefined ? h.nisaGrowthCost : h.nisaGrowth) + 
+                                        (h.nisaTsumitateCost !== undefined ? h.nisaTsumitateCost : h.nisaTsumitate)) * 10000;
+                totalCumNow += assetNisaCostNow;
+                let pct = (assetNisaCostNow / totalMax) * 100;
+                if (pct > 0) {
+                    currentBarHtml += `<div class="h-full" style="width: ${pct}%; background-color: ${asset.color};" title="${asset.name}: ${(assetNisaCostNow/10000).toFixed(0)}万円(元本)"></div>`;
+                }
+            });
+            let remainPct = Math.max(0, 100 - (totalCumNow / totalMax) * 100);
+            if (remainPct > 0) {
+                currentBarHtml += `<div class="h-full bg-slate-900" style="width: ${remainPct}%;"></div>`;
+            }
+            nisaSegmentedProgressBar.innerHTML = currentBarHtml;
+
+            // 満額利用時想定の割合バー
+            let futureBarHtml = '';
+            let finalCumNisa = {};
+            ASSETS_MASTER.forEach(asset => {
+                let hist = cachedSimResult.nisaCumulatedFundingHistory[asset.id];
+                finalCumNisa[asset.id] = hist ? hist[hist.length - 1] : 0;
+            });
+
+            let totalCumFuture = Object.values(finalCumNisa).reduce((a,b) => a+b, 0);
+            if (totalCumFuture === 0) totalCumFuture = totalMax; 
+
+            ASSETS_MASTER.forEach(asset => {
+                let funding = finalCumNisa[asset.id] || 0;
+                let pct = (funding / Math.max(totalMax, totalCumFuture)) * 100;
+                if (pct > 0) {
+                    futureBarHtml += `<div class="h-full" style="width: ${pct}%; background-color: ${asset.color};" title="${asset.name}: ${(funding/10000).toFixed(0)}万円"></div>`;
+                }
+            });
+            let remainPctFuture = Math.max(0, 100 - (totalCumFuture / totalMax) * 100);
+            if (remainPctFuture > 0) {
+                futureBarHtml += `<div class="h-full bg-slate-900" style="width: ${remainPctFuture}%;"></div>`;
+            }
+            nisaFutureSegmentedProgressBar.innerHTML = futureBarHtml;
+        }
+
+        // 総合UI描画更新トリガー
+        function updateAll() {
+            try {
+                checkNisaLimitLimits();
+
+                cachedSimResult = runSimulation(false, 0);
+                cachedMCStats = runMonteCarloAnalysis();
+
+                const horizon = parseInt(safeGet('simulationHorizon').value);
+
+                // ズームコントロールの上限値をHorizonと常に同期させる
+                const zoomStartInput = safeGet('zoomStart');
+                const zoomEndInput = safeGet('zoomEnd');
+                zoomStartInput.max = horizon - 1;
+                zoomEndInput.max = horizon;
+                if (parseInt(zoomEndInput.value) > horizon) {
+                    zoomEndInput.value = horizon;
+                }
+
+                safeGet('sumTotalAssets').textContent = formatYen(cachedSimResult.nominal[0]);
+                safeGet('sumNisaFilled').textContent = cachedSimResult.nisaStopYear === 999 ? "枠残りあり" : `${cachedSimResult.nisaStopYear}年目`;
+                safeGet('sumPeakDividend').textContent = formatYen(Math.max(...cachedSimResult.totalDiv));
+                safeGet('sumPerfectYear').textContent = cachedSimResult.firstPerfectYear === -1 ? "未達成" : `${cachedSimResult.firstPerfectYear}年目`;
+                
+                const alertEl = safeGet('sumReserveAlert');
+                if (cachedSimResult.hasReserveBreached) {
+                    alertEl.textContent = `⚠️ ${cachedSimResult.reserveBreachedYear}年目侵害`;
+                    alertEl.className = "text-xs sm:text-sm font-extrabold text-rose-500 block";
+                } else {
+                    alertEl.textContent = "🛡️ 鉄壁防衛";
+                    alertEl.className = "text-xs sm:text-sm font-extrabold text-emerald-400 block";
+                }
+
+                safeGet('sumTargetYearNominalLabel').textContent = `${horizon}年後 名目資産`;
+                safeGet('sumTargetYearRealLabel').textContent = `${horizon}年後 実質価値`;
+                safeGet('sumFinalNominal').textContent = formatYen(cachedSimResult.nominal[horizon]);
+                safeGet('sumFinalReal').textContent = formatYen(cachedSimResult.real[horizon]);
+
+                // NISA生涯枠テキスト進捗 (買付元本基準)
+                let currentNisaCostSum = 0;
+                ASSETS_MASTER.forEach(asset => {
+                    const h = HOLDING_SETTINGS.find(x => x.assetId === asset.id) || { taxable: 0, nisaGrowth: 0, nisaTsumitate: 0, nisaGrowthCost: 0, nisaTsumitateCost: 0 };
+                    currentNisaCostSum += ((h.nisaGrowthCost !== undefined ? h.nisaGrowthCost : h.nisaGrowth) + 
+                                           (h.nisaTsumitateCost !== undefined ? h.nisaTsumitateCost : h.nisaTsumitate)) * 10000;
+                });
+
+                safeGet('nisaProgressText').textContent = `生涯元本消化率 ${((currentNisaCostSum)/180000).toFixed(1)}% / 残枠: ${((18000000 - currentNisaCostSum)/10000).toFixed(1)}万円`;
+
+                let remNisa = Math.max(0, 18000000 - currentNisaCostSum);
+                let annualSetting = NISA_PLANS.reduce((sum, plan) => {
+                    let multiplier = plan.timing === 'monthly' ? 12 : 1;
+                    return sum + (plan.amount * multiplier);
+                }, 0) * 10000;
+                
+                if (remNisa <= 0) {
+                    safeGet('nisaFilledPeriodBadge').textContent = "生涯枠 満額達成済";
+                } else if (annualSetting <= 0) {
+                    safeGet('nisaFilledPeriodBadge').textContent = "追加積立なし";
+                } else {
+                    let totalYears = (remNisa / annualSetting);
+                    safeGet('nisaFilledPeriodBadge').textContent = `枠満額まで約 ${totalYears.toFixed(1)}年`;
+                }
+
+                renderSegmentedNisaBars();
+                renderJobsUI(); // 💼 動的仕事リストの再描画
+                drawSvgChart();
+                drawSvgDivChart();
+                buildPrecisionTable();
+
+            } catch (err) {
+                safeGet('errorConsole').classList.remove('hidden');
+                safeGet('errorMessageSlot').textContent = err.stack || err.message;
+            }
+        }
+
+        // 1. 資産構成 SVG 線画描画（ズーム対応）
+        function drawSvgChart() {
+            const linesGroup = safeGet('linesGroup');
+            const gridG = safeGet('gridLines');
+            const borderG = safeGet('borderLines');
+            const bandArea = safeGet('bandArea');
+            const eventLinesG = safeGet('chartEventLines');
+
+            const w = 1100, h = 600, pL = 75, pR = 75, pT = 40, pB = 40, gW = w - pL - pR, gH = h - pT - pB;
+            const simYears = parseInt(safeGet('simulationHorizon').value);
+
+            // ズーム範囲の安全な取得
+            let zStart = Math.max(0, parseInt(safeGet('zoomStart').value) || 0);
+            let zEnd = Math.min(simYears, parseInt(safeGet('zoomEnd').value) || simYears);
+            if (zStart >= zEnd) zStart = Math.max(0, zEnd - 1);
+            const zoomRange = zEnd - zStart;
+
+            // ズーム範囲内での最大評価額を取得
+            let maxVal = 1000000;
+            for (let i = zStart; i <= zEnd; i++) {
+                if (cachedSimResult.nominal[i] > maxVal) maxVal = cachedSimResult.nominal[i];
+                if (cachedSimResult.real[i] > maxVal) maxVal = cachedSimResult.real[i];
+                if (cachedSimResult.cash[i] > maxVal) maxVal = cachedSimResult.cash[i];
+                ASSETS_MASTER.forEach(asset => {
+                    if (cachedSimResult.holdingsHistory[asset.id] && cachedSimResult.holdingsHistory[asset.id][i] > maxVal) {
+                        maxVal = cachedSimResult.holdingsHistory[asset.id][i];
+                    }
+                });
+            }
+            
+            // モンテカルロ期待Y軸制限
+            if (cachedMCStats && getCheckboxState('runMonteCarlo', false)) {
+                maxVal = Math.max(maxVal, Math.min(maxVal * 1.5, ...cachedMCStats.p95));
+            }
+            maxVal *= 1.15;
+
+            let gridHtml = '';
+            for (let i = 0; i <= 5; i++) {
+                let y = pT + gH * (1 - i / 5);
+                gridHtml += `<line x1="${pL}" y1="${y}" x2="${w - pR}" y2="${y}" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="2,2" />`;
+                gridHtml += `<text x="${pL - 8}" y="${y + 4}" font-size="10" fill="#94a3b8" font-weight="bold" text-anchor="end">${formatYenLabel(maxVal * (i / 5))}</text>`;
+            }
+            gridG.innerHTML = gridHtml;
+
+            let borderHtml = '', step = Math.max(1, Math.round(zoomRange / 6));
+            for (let y = zStart; y <= zEnd; y += step) {
+                let x = pL + ((y - zStart) / zoomRange) * gW;
+                borderHtml += `<text x="${x}" y="${h - pB + 16}" font-size="10" fill="#94a3b8" font-weight="bold" text-anchor="middle">${y === 0 ? "現在" : y + '年'}</text>`;
+            }
+            if ((zEnd - zStart) % step !== 0) {
+                let xEnd = pL + gW;
+                borderHtml += `<text x="${xEnd}" y="${h - pB + 16}" font-size="10" fill="#94a3b8" font-weight="bold" text-anchor="middle">${zEnd}年</text>`;
+            }
+            borderG.innerHTML = borderHtml;
+
+            let eventHtml = '';
+            CRASH_EVENTS.forEach(ev => {
+                if (ev.year >= zStart && ev.year <= zEnd && getCheckboxState('enableStressTest', false)) {
+                    let x = pL + ((ev.year - zStart) / zoomRange) * gW;
+                    eventHtml += `
+                        <line x1="${x}" y1="${pT}" x2="${x}" y2="${pT + gH}" stroke="#ef4444" stroke-width="2" stroke-dasharray="4,4" />
+                        <text x="${x}" y="${pT - 10}" font-size="10" fill="#ef4444" font-weight="extrabold" text-anchor="middle">指定暴落 ${ev.year}年目 (-${ev.impactRate}%)</text>
+                    `;
+                }
+            });
+            eventLinesG.innerHTML = eventHtml;
+
+            // X, Yマッピングのズーム補正
+            const getX = (i) => pL + ((i - zStart) / zoomRange) * gW;
+            const getY = (v) => Math.max(pT - 10, Math.min(pT + gH + 10, (pT + gH) - (v / maxVal) * gH));
+
+            if (cachedMCStats && getCheckboxState('runMonteCarlo', false)) {
+                let p95Pts = [];
+                let p5Pts = [];
+                for (let i = zStart; i <= zEnd; i++) {
+                    p95Pts.push(`${getX(i)},${getY(cachedMCStats.p95[i])}`);
+                    p5Pts.push(`${getX(i)},${getY(cachedMCStats.p5[i])}`);
+                }
+                p5Pts.reverse();
+                let bandD = `M ${p95Pts.join(' L ')} L ${p5Pts.join(' L ')} Z`;
+                
+                let p50Pts = [];
+                for (let i = zStart; i <= zEnd; i++) {
+                    p50Pts.push(`${getX(i)},${getY(cachedMCStats.p50[i])}`);
+                }
+                
+                bandArea.innerHTML = `
+                    <path d="${bandD}" fill="#4f46e5" fill-opacity="0.12" />
+                    <path d="M ${p50Pts.join(' L ')}" fill="none" stroke="#6366f1" stroke-width="2" stroke-dasharray="4,2" />
+                `;
+                safeGet('mcStatusBadge').classList.remove('hidden');
+                safeGet('mcStatusBadge').textContent = `ランダム耐久テスト展開中 (中央シナリオ投影中)`;
+            } else {
+                bandArea.innerHTML = '';
+                safeGet('mcStatusBadge').classList.add('hidden');
+            }
+
+            let linesHtml = '';
+            
+            const chkNominalChecked = getCheckboxState('chkNominal', true);
+            const chkRealChecked = getCheckboxState('chkReal', true);
+            const chkCashChecked = getCheckboxState('chkCash', true);
+
+            // ズーム期間に切り取られた線のパスを作成
+            const buildZoomPath = (data) => {
+                let pts = [];
+                for (let i = zStart; i <= zEnd; i++) {
+                    pts.push(`${getX(i)},${getY(data[i])}`);
+                }
+                return `M ${pts.join(' L ')}`;
+            };
+
+            if (chkNominalChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.nominal)}" fill="none" stroke="#3b82f6" stroke-width="3.5" />`;
+            }
+            if (chkRealChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.real)}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,4" />`;
+            }
+            if (chkCashChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.cash)}" fill="none" stroke="#10b981" stroke-width="2" />`;
+            }
+
+            let legendHtml = `
+                <label class="flex items-center gap-1.5 cursor-pointer text-blue-400"><input type="checkbox" id="chkNominal" ${chkNominalChecked ? 'checked' : ''} onchange="updateAll()"><span>総資産(名目)</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-amber-500"><input type="checkbox" id="chkReal" ${chkRealChecked ? 'checked' : ''} onchange="updateAll()"><span>実質価値(インフレ調整)</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-emerald-500"><input type="checkbox" id="chkCash" ${chkCashChecked ? 'checked' : ''} onchange="updateAll()"><span>手元安全現金</span></label>
+            `;
+
+            ASSETS_MASTER.forEach(asset => {
+                const checked = getCheckboxState(`chkAsset_${asset.id}`, true);
+                legendHtml += `
+                    <label class="flex items-center gap-1.5 cursor-pointer" style="color: ${asset.color}">
+                        <input type="checkbox" id="chkAsset_${asset.id}" ${checked ? 'checked' : ''} onchange="updateAll()">
+                        <span>${asset.name}</span>
+                    </label>
+                `;
+                if (checked && cachedSimResult.holdingsHistory[asset.id]) {
+                    linesHtml += `<path d="${buildZoomPath(cachedSimResult.holdingsHistory[asset.id])}" fill="none" stroke="${asset.color}" stroke-width="1.5" />`;
+                }
+            });
+
+            linesGroup.innerHTML = linesHtml;
+            safeGet('chartLegendContainer').innerHTML = legendHtml;
+
+            const ov = safeGet('chartOverlayLeft');
+            if (ov.tagName) {
+                ov.setAttribute('x', pL); ov.setAttribute('y', pT); ov.setAttribute('width', gW); ov.setAttribute('height', gH);
+                ov.onmousemove = (e) => {
+                    let rect = ov.getBoundingClientRect();
+                    let xVal = e.clientX - rect.left;
+                    let yr = Math.round(zStart + (xVal / gW) * zoomRange);
+                    yr = Math.max(zStart, Math.min(zEnd, yr));
+
+                    const cx = pL + ((yr - zStart) / zoomRange) * gW;
+                    const vl = safeGet('tooltipVerticalLineLeft');
+                    vl.setAttribute('x1', cx); vl.setAttribute('x2', cx); vl.style.display = 'block';
+
+                    const box = safeGet('tooltipBoxLeft');
+                    box.setAttribute('transform', `translate(${cx + 240 > w ? cx - 255 : cx + 15}, 40)`);
+                    box.style.display = 'block';
+
+                    safeGet('tooltipYearTextLeft').textContent = yr === 0 ? "現在" : `${yr}年目`;
+
+                    let tipHtml = `
+                        <g transform="translate(0, 0)"><circle cx="4" cy="4" r="3.5" fill="#3b82f6"/><text x="14" y="8" font-size="10" fill="#e2e8f0">名目資産合計: ${formatYen(cachedSimResult.nominal[yr])}</text></g>
+                        <g transform="translate(0, 16)"><circle cx="4" cy="4" r="3.5" fill="#f59e0b"/><text x="14" y="8" font-size="10" fill="#cbd5e1">インフレ実質: ${formatYen(cachedSimResult.real[yr])}</text></g>
+                        <g transform="translate(0, 32)"><circle cx="4" cy="4" r="3.5" fill="#10b981"/><text x="14" y="8" font-size="10" fill="#a7f3d0">手元安全現金: ${formatYen(cachedSimResult.cash[yr])}</text></g>
+                    `;
+                    let idx = 3;
+                    ASSETS_MASTER.forEach(asset => {
+                        if (cachedSimResult.holdingsHistory[asset.id]) {
+                            tipHtml += `
+                                <g transform="translate(0, ${idx * 16})">
+                                    <circle cx="4" cy="4" r="3.5" fill="${asset.color}"/>
+                                    <text x="14" y="8" font-size="9" fill="#94a3b8">${asset.name}: ${formatYen(cachedSimResult.holdingsHistory[asset.id][yr])}</text>
+                                </g>
+                            `;
+                            idx++;
+                        }
+                    });
+                    safeGet('tooltipDynamicItemsContainer').innerHTML = tipHtml;
+                };
+                ov.onmouseleave = () => {
+                    safeGet('tooltipBoxLeft').style.display = 'none';
+                    safeGet('tooltipVerticalLineLeft').style.display = 'none';
+                };
+            }
+        }
+
+        // 2. インカム支出チャート（ズーム対応）
+        function drawSvgDivChart() {
+            const gridG = safeGet('divGridLines');
+            const borderG = safeGet('divBorderLines');
+            const perfectLine = safeGet('divPerfectLine');
+            const linesGroup = safeGet('divLinesGroup');
+
+            const w = 1100, h = 600, pL = 75, pR = 75, pT = 40, pB = 40, gW = w - pL - pR, gH = h - pT - pB;
+            const simYears = parseInt(safeGet('simulationHorizon').value);
+
+            // ズーム範囲の安全な取得
+            let zStart = Math.max(0, parseInt(safeGet('zoomStart').value) || 0);
+            let zEnd = Math.min(simYears, parseInt(safeGet('zoomEnd').value) || simYears);
+            if (zStart >= zEnd) zStart = Math.max(0, zEnd - 1);
+            const zoomRange = zEnd - zStart;
+
+            // ズーム範囲内の最大インカム/支出をマッピング
+            let maxDiv = 10000;
+            for (let i = zStart; i <= zEnd; i++) {
+                if (cachedSimResult.totalIncome[i] > maxDiv) maxDiv = cachedSimResult.totalIncome[i];
+                if (cachedSimResult.reqWithdraw[i] > maxDiv) maxDiv = cachedSimResult.reqWithdraw[i];
+                if (cachedSimResult.totalDiv[i] > maxDiv) maxDiv = cachedSimResult.totalDiv[i];
+                if (cachedSimResult.withdrawalHistory[i] > maxDiv) maxDiv = cachedSimResult.withdrawalHistory[i];
+                if (cachedSimResult.autoWithdrawalHistory[i] > maxDiv) maxDiv = cachedSimResult.autoWithdrawalHistory[i];
+                ASSETS_MASTER.forEach(asset => {
+                    if (cachedSimResult.dividendsHistory[asset.id] && cachedSimResult.dividendsHistory[asset.id][i] > maxDiv) {
+                        maxDiv = cachedSimResult.dividendsHistory[asset.id][i];
+                    }
+                });
+            }
+            maxDiv *= 1.15;
+
+            let gridHtml = '';
+            for (let i = 0; i <= 4; i++) {
+                let y = pT + gH * (1 - i / 4);
+                gridHtml += `<line x1="${pL}" y1="${y}" x2="${w - pR}" y2="${y}" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="2,2" />`;
+                gridHtml += `<text x="${pL - 8}" y="${y + 4}" font-size="10" fill="#0d9488" font-weight="bold" text-anchor="end">${formatYenLabel(maxDiv * (i / 4))}</text>`;
+            }
+            gridG.innerHTML = gridHtml;
+
+            let borderHtml = '', step = Math.max(1, Math.round(zoomRange / 6));
+            for (let y = zStart; y <= zEnd; y += step) {
+                let x = pL + ((y - zStart) / zoomRange) * gW;
+                borderHtml += `<text x="${x}" y="${h - pB + 16}" font-size="10" fill="#94a3b8" font-weight="bold" text-anchor="middle">${y === 0 ? "現在" : y + '年'}</text>`;
+            }
+            if ((zEnd - zStart) % step !== 0) {
+                let xEnd = pL + gW;
+                borderHtml += `<text x="${xEnd}" y="${h - pB + 16}" font-size="10" fill="#94a3b8" font-weight="bold" text-anchor="middle">${zEnd}年</text>`;
+            }
+            borderG.innerHTML = borderHtml;
+
+            if (cachedSimResult.firstPerfectYear !== -1 && cachedSimResult.firstPerfectYear >= zStart && cachedSimResult.firstPerfectYear <= zEnd) {
+                let x = pL + ((cachedSimResult.firstPerfectYear - zStart) / zoomRange) * gW;
+                perfectLine.innerHTML = `
+                    <line x1="${x}" y1="${pT}" x2="${x}" y2="${pT + gH}" stroke="#10b981" stroke-width="2" stroke-dasharray="4,4" />
+                    <text x="${x}" y="${pT - 10}" font-size="10" fill="#10b981" font-weight="extrabold" text-anchor="middle">完全配当生活達成 (${cachedSimResult.firstPerfectYear}年目)</text>
+                `;
+            } else {
+                perfectLine.innerHTML = '';
+            }
+
+            const getX = (i) => pL + ((i - zStart) / zoomRange) * gW;
+            const getY = (v) => Math.max(pT - 10, Math.min(pT + gH + 10, (pT + gH) - (v / maxDiv) * gH));
+
+            const buildZoomPath = (data) => {
+                let pts = [];
+                for (let i = zStart; i <= zEnd; i++) {
+                    pts.push(`${getX(i)},${getY(data[i])}`);
+                }
+                return `M ${pts.join(' L ')}`;
+            };
+
+            let linesHtml = '';
+            const chkTotalIncomeChecked = getCheckboxState('chkTotalIncome', true);
+            const chkTotalDivChecked = getCheckboxState('chkTotalDiv', true);
+            const chkReqWithdrawChecked = getCheckboxState('chkReqWithdraw', true);
+            const chkWithdrawalHistoryChecked = getCheckboxState('chkWithdrawalHistory', true);
+            const chkAutoWithdrawalHistoryChecked = getCheckboxState('chkAutoWithdrawalHistory', true);
+
+            if (chkTotalIncomeChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.totalIncome)}" fill="none" stroke="#a855f7" stroke-width="3" />`;
+            }
+            if (chkTotalDivChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.totalDiv)}" fill="none" stroke="#e11d48" stroke-width="2.5" />`;
+            }
+            if (chkReqWithdrawChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.reqWithdraw)}" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-dasharray="5,3" />`;
+            }
+            if (chkWithdrawalHistoryChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.withdrawalHistory)}" fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="2,2" />`;
+            }
+            if (chkAutoWithdrawalHistoryChecked) {
+                linesHtml += `<path d="${buildZoomPath(cachedSimResult.autoWithdrawalHistory)}" fill="none" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="3,3" />`;
+            }
+
+            let divLegendHtml = `
+                <label class="flex items-center gap-1.5 cursor-pointer text-purple-400"><input type="checkbox" id="chkTotalIncome" ${chkTotalIncomeChecked ? 'checked' : ''} onchange="updateAll()"><span>👑 総合インカム</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-rose-500"><input type="checkbox" id="chkTotalDiv" ${chkTotalDivChecked ? 'checked' : ''} onchange="updateAll()"><span>💰 配当合計</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-indigo-500"><input type="checkbox" id="chkReqWithdraw" ${chkReqWithdrawChecked ? 'checked' : ''} onchange="updateAll()"><span>💸 必要生活費</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-cyan-400"><input type="checkbox" id="chkWithdrawalHistory" ${chkWithdrawalHistoryChecked ? 'checked' : ''} onchange="updateAll()"><span>✂️ 定率取崩額</span></label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-rose-400"><input type="checkbox" id="chkAutoWithdrawalHistory" ${chkAutoWithdrawalHistoryChecked ? 'checked' : ''} onchange="updateAll()"><span>🚨 不足自動売却</span></label>
+            `;
+
+            // 分配方法が「受け取り」のものだけを凡例とグラフに描画
+            ASSETS_MASTER.forEach(asset => {
+                if (asset.isReinvest === false || asset.isReinvest === 'false') {
+                    const checked = getCheckboxState(`chkAssetDiv_${asset.id}`, true);
+                    divLegendHtml += `
+                        <label class="flex items-center gap-1.5 cursor-pointer" style="color: ${asset.color}">
+                            <input type="checkbox" id="chkAssetDiv_${asset.id}" ${checked ? 'checked' : ''} onchange="updateAll()">
+                            <span>${asset.name}配当</span>
+                        </label>
+                    `;
+                    if (checked && cachedSimResult.dividendsHistory[asset.id]) {
+                        linesHtml += `<path d="${buildZoomPath(cachedSimResult.dividendsHistory[asset.id])}" fill="none" stroke="${asset.color}" stroke-width="1.5" />`;
+                    }
+                }
+            });
+
+            linesGroup.innerHTML = linesHtml;
+            safeGet('divLegendContainer').innerHTML = divLegendHtml;
+
+            const ov = safeGet('chartOverlayRight');
+            if (ov.tagName) {
+                ov.setAttribute('x', pL); ov.setAttribute('y', pT); ov.setAttribute('width', gW); ov.setAttribute('height', gH);
+                ov.onmousemove = (e) => {
+                    let rect = ov.getBoundingClientRect();
+                    let xVal = e.clientX - rect.left;
+                    let yr = Math.round(zStart + (xVal / gW) * zoomRange);
+                    yr = Math.max(zStart, Math.min(zEnd, yr));
+
+                    const cx = pL + ((yr - zStart) / zoomRange) * gW;
+                    const vl = safeGet('tooltipVerticalLineRight');
+                    vl.setAttribute('x1', cx); vl.setAttribute('x2', cx); vl.style.display = 'block';
+
+                    const box = safeGet('tooltipBoxRight');
+                    box.setAttribute('transform', `translate(${cx + 240 > w ? cx - 255 : cx + 15}, 30)`);
+                    box.style.display = 'block';
+
+                    safeGet('tooltipYearTextRight').textContent = yr === 0 ? "現在" : `${yr}年目`;
+
+                    let tipHtml = `
+                        <g transform="translate(0, 0)"><circle cx="4" cy="4" r="3.5" fill="#a855f7"/><text x="14" y="8" font-size="10" fill="#e2e8f0">総合インカム: ${formatYen(cachedSimResult.totalIncome[yr])}</text></g>
+                        <g transform="translate(0, 16)"><circle cx="4" cy="4" r="3.5" fill="#e11d48"/><text x="14" y="8" font-size="10" fill="#cbd5e1">手取り配当合計: ${formatYen(cachedSimResult.totalDiv[yr])}</text></g>
+                        <g transform="translate(0, 32)"><circle cx="4" cy="4" r="3.5" fill="#4f46e5"/><text x="14" y="8" font-size="10" fill="#cbd5e1">必要想定生活費: ${formatYen(cachedSimResult.reqWithdraw[yr])}</text></g>
+                        <g transform="translate(0, 48)"><circle cx="4" cy="4" r="3.5" fill="#06b6d4"/><text x="14" y="8" font-size="10" fill="#cbd5e1">任意取り崩し: ${formatYen(cachedSimResult.withdrawalHistory[yr])}</text></g>
+                        <g transform="translate(0, 64)"><circle cx="4" cy="4" r="3.5" fill="#f43f5e"/><text x="14" y="8" font-size="10" fill="#cbd5e1">不足自動売却: ${formatYen(cachedSimResult.autoWithdrawalHistory[yr])}</text></g>
+                    `;
+                    let idx = 5;
+                    ASSETS_MASTER.forEach(asset => {
+                        if (asset.isReinvest === false || asset.isReinvest === 'false') {
+                            if (cachedSimResult.dividendsHistory[asset.id]) {
+                                tipHtml += `
+                                    <g transform="translate(0, ${idx * 16})">
+                                        <circle cx="4" cy="4" r="3.5" fill="${asset.color}"/>
+                                        <text x="14" y="8" font-size="9" fill="#94a3b8">${asset.name}配当: ${formatYen(cachedSimResult.dividendsHistory[asset.id][yr])}</text>
+                                    </g>
+                                `;
+                                idx++;
+                            }
+                        }
+                    });
+                    safeGet('tooltipDivDynamicItemsContainer').innerHTML = tipHtml;
+                };
+                ov.onmouseleave = () => {
+                    safeGet('tooltipBoxRight').style.display = 'none';
+                    safeGet('tooltipVerticalLineRight').style.display = 'none';
+                };
+            }
+        }
+
+        // 3. Precision SpreadSheet レンダリングテーブル生成
+        function buildPrecisionTable() {
+            const header = safeGet('fullTableHeader');
+            const body = safeGet('fullTableBody');
+            const simYears = parseInt(safeGet('simulationHorizon').value);
+
+            if (!header.tagName || !body.tagName) return;
+
+            let headerHtml = `
+                <tr>
+                    <th class="p-3 text-left bg-slate-900 whitespace-nowrap text-slate-400">経過年</th>
+                    <th class="p-3 bg-slate-900 text-blue-400">総資産(名目)</th>
+                    <th class="p-3 bg-slate-900 text-slate-400">実質価値</th>
+                    <th class="p-3 bg-slate-900 text-emerald-400 font-bold">手元普通/定期預金</th>
+            `;
+            ASSETS_MASTER.forEach(asset => {
+                headerHtml += `<th class="p-3 bg-slate-900 font-bold" style="color: ${asset.color}">${asset.name}</th>`;
+            });
+            headerHtml += `
+                <th class="p-3 text-indigo-400 bg-indigo-950/40 font-bold">年間必要生活費</th>
+                <th class="p-3 text-rose-400 bg-rose-950/30 font-bold">年間手取配当計</th>
+                <th class="p-3 text-cyan-400 bg-cyan-950/20 font-bold">任意取り崩し額</th>
+                <th class="p-3 text-red-400 bg-rose-950/20 font-bold">不足自動補填売却</th>
+                <th class="p-3 text-cyan-300 bg-slate-900 font-bold text-left min-w-[180px]">取り崩し内訳</th>
+                <th class="p-3 bg-slate-900 text-center text-slate-400">状況ステータス</th>
+            </tr>`;
+            header.innerHTML = headerHtml;
+
+            let bodyHtml = '';
+            for (let y = 0; y <= simYears; y++) {
+                let status = y === 0 ? '現在地' : (cachedSimResult.nominal[y] <= 0 ? '資産枯渇' : (cachedSimResult.cash[y] < 5000000 ? '聖域侵害警告' : '安定資産増大'));
+                let sColor = status === '現在地' ? 'bg-slate-800 text-slate-300' : (status === '資産枯渇' ? 'bg-rose-950 text-rose-300 border border-rose-500/30' : (status === '聖域侵害警告' ? 'bg-amber-950 text-amber-300 border border-amber-500/30' : 'bg-emerald-950 text-emerald-300'));
+
+                let rowHtml = `
+                    <tr class="${y === 0 ? 'bg-slate-900/60 font-bold text-white' : ''}">
+                        <td class="p-2.5 text-left text-slate-400 font-bold whitespace-nowrap">${y === 0 ? '現在' : `${y}年目`}</td>
+                        <td class="p-2.5 text-blue-400 font-bold">${formatYen(cachedSimResult.nominal[y])}</td>
+                        <td class="p-2.5 text-slate-300">${formatYen(cachedSimResult.real[y])}</td>
+                        <td class="p-2.5 font-bold ${cachedSimResult.cash[y] < 5000000 ? 'text-amber-500' : 'text-emerald-400'}">${formatYen(cachedSimResult.cash[y])}</td>
+                `;
+
+                ASSETS_MASTER.forEach(asset => {
+                    const hVal = cachedSimResult.holdingsHistory[asset.id] ? cachedSimResult.holdingsHistory[asset.id][y] : 0;
+                    rowHtml += `<td class="p-2.5 text-slate-300">${formatYen(hVal)}</td>`;
+                });
+
+                rowHtml += `
+                    <td class="p-2.5 text-indigo-300 font-bold bg-indigo-950/10">${formatYen(cachedSimResult.reqWithdraw[y])}</td>
+                    <td class="p-2.5 text-rose-300 font-bold bg-rose-950/10">${formatYen(cachedSimResult.totalDiv[y])}</td>
+                    <td class="p-2.5 text-cyan-400 font-bold bg-cyan-950/10">${formatYen(cachedSimResult.withdrawalHistory[y])}</td>
+                    <td class="p-2.5 text-red-400 font-bold bg-rose-950/10">${formatYen(cachedSimResult.autoWithdrawalHistory[y])}</td>
+                    <td class="p-2.5 text-cyan-300 font-mono text-[10px] text-left whitespace-pre-line leading-relaxed" title="${cachedSimResult.withdrawnDetails[y] || '-'}">${cachedSimResult.withdrawnDetails[y] || '-'}</td>
+                    <td class="p-2.5 text-center"><span class="px-2.5 py-0.5 rounded-full text-[9px] font-bold ${sColor}">${status}</span></td>
+                </tr>`;
+                bodyHtml += rowHtml;
+            }
+            body.innerHTML = bodyHtml;
+        }
+
+        // 円単位を万円、億円に変換する精密フォーマッタ
+        function formatYen(v) {
+            if (isNaN(v) || v === 0) return '0 万円';
+            let isNeg = v < 0;
+            let absV = Math.abs(v);
+            let str = absV / 10000 >= 10000 ? `${Math.floor(absV / 100000000)}億${Math.floor((absV % 100000000) / 10000)}万円` : `${Math.round(absV / 10000).toLocaleString()} 万円`;
+            return isNeg ? '-' + str : str;
+        }
+
+        function formatYenLabel(val) {
+            if (val <= 0) return "0";
+            const man = Math.round(val / 10000);
+            return man >= 10000 ? (man % 10000 > 0 ? `${Math.floor(man / 10000)}億${Math.floor((man % 100000000) / 10000)}万円` : `${Math.floor(man / 10000)}億`) : man + "万";
+        }
+
+        function showToast(msg, icon = '💡') {
+            const t = safeGet('customToast');
+            if (t.tagName) {
+                safeGet('toastIcon').textContent = icon;
+                safeGet('toastMessage').textContent = msg;
+                t.classList.remove('translate-y-10', 'opacity-0', 'pointer-events-none');
+                setTimeout(() => t.classList.add('translate-y-10', 'opacity-0', 'pointer-events-none'), 2500);
+            }
+        }
+
+        // DOMパラメータ復元
+        function applyConfigToDOM(config) {
+            Object.keys(config).forEach(k => {
+                const el = document.getElementById(k);
+                if (el) el[el.type === 'checkbox' ? 'checked' : 'value'] = config[k];
+            });
+        }
+
+        // 起動初期化
+        window.addEventListener('DOMContentLoaded', () => {
+            let raw = localStorage.getItem('fire_sim_saved_params_v3_1_fixed');
+            if (raw) {
+                try {
+                    let parsed = JSON.parse(raw);
+                    ASSETS_MASTER = parsed.assetsMaster || ASSETS_MASTER;
+                    HOLDING_SETTINGS = parsed.holdings || HOLDING_SETTINGS;
+                    NISA_PLANS = parsed.nisaPlans || NISA_PLANS;
+                    TAXABLE_PLANS = parsed.taxablePlans || TAXABLE_PLANS;
+                    CRASH_EVENTS = parsed.crashEvents || CRASH_EVENTS;
+                    WORK_JOBS = parsed.workJobs || WORK_JOBS; // 💼 複数就労ロード
+                    
+                    if (parsed.otherParams) {
+                        applyConfigToDOM(parsed.otherParams);
+                    }
+                } catch (e) {
+                    console.error("Failed to load save data", e);
+                }
+            } else {
+                ASSETS_MASTER = [];
+                HOLDING_SETTINGS = [];
+                TAXABLE_PLANS = [];
+                NISA_PLANS = [];
+                CRASH_EVENTS = [];
+                WORK_JOBS = []; // 完全0ベース初期化
+            }
+
+            renderAssetMasterUI();
+            renderCrashEventsUI();
+            renderJobsUI();
+
+            const inputs = ['annualWithdrawal', 'inflationRate', 'pensionStartYear', 'pensionAmount', 'simulationHorizon', 'initCashSavings', 'initCashReserve', 'marketVolatility', 'monteCarloRuns', 'withdrawStart', 'withdrawVal', 'globalFactor', 'zoomStart', 'zoomEnd'];
+            inputs.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', updateAll);
+                    el.addEventListener('change', updateAll);
+                }
+            });
+
+            const toggles = ['enableStressTest', 'runMonteCarlo', 'autoWithdraw', 'withdrawActive', 'withdrawSkipIfSufficient', 'withdrawType', 'autoNisaMigration', 'prioritizeReserveOverSale'];
+            toggles.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('change', updateAll);
+                }
+            });
+
+            // イベントバインドの接続
+            const bAddAsset = document.getElementById('btnAddAsset');
+            if (bAddAsset) bAddAsset.onclick = addAsset;
+
+            const bAddNisaPlan = document.getElementById('btnAddNisaPlan');
+            if (bAddNisaPlan) bAddNisaPlan.onclick = addNisaPlan;
+
+            const bAddTaxablePlan = document.getElementById('btnAddTaxablePlan');
+            if (bAddTaxablePlan) bAddTaxablePlan.onclick = addTaxablePlan;
+
+            const bAddCrash = document.getElementById('btnAddCrashEvent');
+            if (bAddCrash) bAddCrash.onclick = addCrashEvent;
+
+            // 💼 就労追加ボタンのバインド
+            const bAddJob = document.getElementById('btnAddJob');
+            if (bAddJob) bAddJob.onclick = addJob;
+
+            // ズーム初期化
+            const bResetZoom = document.getElementById('btnResetZoom');
+            if (bResetZoom) {
+                bResetZoom.onclick = () => {
+                    const horizon = parseInt(safeGet('simulationHorizon').value) || 30;
+                    safeGet('zoomStart').value = 0;
+                    safeGet('zoomEnd').value = horizon;
+                    updateAll();
+                    showToast('グラフ表示ズームをリセットしました', '🔍');
+                };
+            }
+
+            // 設定のエクスポート処理 (WORK_JOBS の組み込み)
+            const bExport = document.getElementById('btnExport');
+            if (bExport) {
+                bExport.onclick = () => {
+                    let otherParams = {};
+                    inputs.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) otherParams[id] = el.type === 'checkbox' ? el.checked : el.value;
+                    });
+                    toggles.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) otherParams[id] = el.type === 'checkbox' ? el.checked : el.value;
+                    });
+
+                    const exportData = {
+                        assetsMaster: ASSETS_MASTER,
+                        holdings: HOLDING_SETTINGS,
+                        nisaPlans: NISA_PLANS,
+                        taxablePlans: TAXABLE_PLANS,
+                        crashEvents: CRASH_EVENTS,
+                        workJobs: WORK_JOBS, // 💼 複数就労の追加
+                        otherParams: otherParams
+                    };
+
+                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 2));
+                    const downloadAnchor = document.createElement('a');
+                    downloadAnchor.setAttribute("href", dataStr);
+                    downloadAnchor.setAttribute("download", "fire_simulator_settings_v3_1.json");
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+                    showToast('設定ファイルをエクスポートしました', '📥');
+                };
+            }
+
+            // 設定のインポート処理
+            const bImport = document.getElementById('btnImport');
+            const fileInput = document.getElementById('importFileInput');
+            if (bImport && fileInput) {
+                bImport.onclick = () => {
+                    fileInput.click();
+                };
+
+                fileInput.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        try {
+                            const parsed = JSON.parse(evt.target.result);
+                            if (parsed.assetsMaster) ASSETS_MASTER = parsed.assetsMaster;
+                            if (parsed.holdings) HOLDING_SETTINGS = parsed.holdings;
+                            if (parsed.nisaPlans) NISA_PLANS = parsed.nisaPlans;
+                            if (parsed.taxablePlans) TAXABLE_PLANS = parsed.taxablePlans;
+                            if (parsed.crashEvents) CRASH_EVENTS = parsed.crashEvents;
+                            if (parsed.workJobs) WORK_JOBS = parsed.workJobs; // インポート結合
+                            if (parsed.otherParams) {
+                                applyConfigToDOM(parsed.otherParams);
+                            }
+                            renderAssetMasterUI();
+                            renderCrashEventsUI();
+                            renderJobsUI();
+                            updateAll();
+                            showToast('設定ファイルをインポートしました', '📤');
+                        } catch (err) {
+                            showToast('ファイルのパースに失敗しました。', '⚠️');
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+            }
+
+            // ローカルブラウザ保存
+            const bSave = document.getElementById('btnSave');
+            if (bSave) {
+                bSave.onclick = () => {
+                    let otherParams = {};
+                    inputs.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) otherParams[id] = el.type === 'checkbox' ? el.checked : el.value;
+                    });
+                    toggles.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) otherParams[id] = el.type === 'checkbox' ? el.checked : el.value;
+                    });
+
+                    const saveData = {
+                        assetsMaster: ASSETS_MASTER,
+                        holdings: HOLDING_SETTINGS,
+                        nisaPlans: NISA_PLANS,
+                        taxablePlans: TAXABLE_PLANS,
+                        crashEvents: CRASH_EVENTS,
+                        workJobs: WORK_JOBS, // 保存結合
+                        otherParams: otherParams
+                    };
+                    localStorage.setItem('fire_sim_saved_params_v3_1_fixed', JSON.stringify(saveData));
+                    showToast('ブラウザに現在の設定を保存しました', '💾');
+                };
+            }
+
+            // リセット用ダイアログ表示
+            const bReset = document.getElementById('btnReset');
+            if (bReset) {
+                bReset.onclick = () => {
+                    const modal = document.getElementById('customConfirmModal');
+                    if (modal) modal.classList.remove('hidden');
+                };
+            }
+
+            const bConfirmCancel = document.getElementById('btnConfirmCancel');
+            if (bConfirmCancel) {
+                bConfirmCancel.onclick = () => {
+                    const modal = document.getElementById('customConfirmModal');
+                    if (modal) modal.classList.add('hidden');
+                };
+            }
+
+            // リセット処理
+            const bConfirmOk = document.getElementById('btnConfirmOk');
+            if (bConfirmOk) {
+                bConfirmOk.onclick = () => {
+                    localStorage.removeItem('fire_sim_saved_params_v3_1_fixed');
+                    
+                    ASSETS_MASTER = [];
+                    HOLDING_SETTINGS = [];
+                    TAXABLE_PLANS = [];
+                    NISA_PLANS = [];
+                    CRASH_EVENTS = [];
+                    WORK_JOBS = []; // リセット結合
+
+                    document.getElementById('annualWithdrawal').value = 0;
+                    document.getElementById('inflationRate').value = 0.0;
+                    document.getElementById('pensionStartYear').value = 0;
+                    document.getElementById('pensionAmount').value = 0; 
+                    document.getElementById('initCashSavings').value = 0;
+                    document.getElementById('initCashReserve').value = 0;
+                    document.getElementById('simulationHorizon').value = 30;
+                    document.getElementById('withdrawActive').checked = false;
+                    document.getElementById('withdrawSkipIfSufficient').checked = false;
+                    document.getElementById('prioritizeReserveOverSale').checked = false;
+                    document.getElementById('withdrawStart').value = 0;
+                    document.getElementById('withdrawVal').value = 0;
+                    document.getElementById('enableStressTest').checked = false;
+                    document.getElementById('runMonteCarlo').checked = false;
+                    document.getElementById('marketVolatility').value = 0;
+                    document.getElementById('monteCarloRuns').value = 0;
+                    document.getElementById('autoNisaMigration').checked = false;
+                    document.getElementById('globalFactor').value = 100;
+                    document.getElementById('zoomStart').value = 0;
+                    document.getElementById('zoomEnd').value = 30;
+
+                    renderAssetMasterUI();
+                    renderCrashEventsUI();
+                    renderJobsUI();
+                    updateAll();
+
+                    const modal = document.getElementById('customConfirmModal');
+                    if (modal) modal.classList.add('hidden');
+                    showToast('すべての設定を完全消去しました', '🔄');
+                };
+            }
+
+            updateAll();
+        });
+    </script>
+</body>
+</html>
